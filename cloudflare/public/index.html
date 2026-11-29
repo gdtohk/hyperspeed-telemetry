@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="HyperSpeed" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <title>HyperSpeed · 赛博网络测速</title>
+  <title>HyperSpeed · 赛博网络测速与域名解析</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
@@ -25,24 +25,19 @@
       --violet: #a855f7;
       --green: #10b981;
       --amber: #f59e0b;
+      --red: #ef4444;
       --mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 
     html, body {
-      width: 100%;
-      max-width: 100%;
-      overflow-x: hidden;
-      background-color: var(--bg);
-      color: var(--text);
+      width: 100%; max-width: 100%; overflow-x: hidden;
+      background-color: var(--bg); color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
     }
 
-    body {
-      min-height: 100vh;
-      padding-bottom: env(safe-area-inset-bottom, 0px);
-    }
+    body { min-height: 100vh; padding-bottom: env(safe-area-inset-bottom, 0px); }
 
     .bg-grid {
       position: fixed; inset: 0; z-index: -2;
@@ -63,52 +58,54 @@
     .container { width: 100%; max-width: 1160px; margin: 0 auto; padding: 0 16px; }
     .hidden { display: none !important; }
 
-    /* Top App Bar (solid dark background avoids Android Chrome sticky/backdrop glitch) */
+    /* Top App Bar */
     .hud-header {
-      width: 100%;
-      background: #060b18;
+      width: 100%; background: #060b18;
       border-bottom: 1px solid var(--border);
       padding-top: env(safe-area-inset-top, 0px);
-      position: relative;
-      z-index: 30;
+      position: relative; z-index: 30;
     }
 
     .header-inner {
-      min-height: 56px;
-      display: flex; align-items: center; justify-content: space-between;
-      gap: 10px; padding: 8px 16px;
+      min-height: 58px; display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 8px 16px;
     }
 
     .logo { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .logo img { width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--border); }
-
-    .logo-text {
-      font-family: var(--mono); font-size: 1.08rem; font-weight: 800; letter-spacing: 0.08em;
-    }
+    .logo-text { font-family: var(--mono); font-size: 1.08rem; font-weight: 800; letter-spacing: 0.08em; }
     .logo-text span { color: var(--cyan); }
-
     .badge-ver {
-      font-family: var(--mono); font-size: 0.64rem;
-      padding: 2px 7px; border-radius: 4px;
-      border: 1px solid var(--border); color: var(--cyan);
-      background: rgba(0, 240, 255, 0.08);
+      font-family: var(--mono); font-size: 0.64rem; padding: 2px 7px; border-radius: 4px;
+      border: 1px solid var(--border); color: var(--cyan); background: rgba(0, 240, 255, 0.08);
+    }
+
+    /* Desktop Mode Switcher */
+    .desktop-nav {
+      display: flex; align-items: center; gap: 6px;
+      background: rgba(4, 7, 15, 0.75); border: 1px solid var(--border-soft);
+      padding: 4px; border-radius: 10px;
+    }
+    .dnav-btn {
+      background: none; border: none; color: var(--muted);
+      padding: 6px 14px; border-radius: 7px; font-size: 0.82rem; font-weight: 600;
+      cursor: pointer; transition: all 0.18s ease;
+    }
+    .dnav-btn.active {
+      background: linear-gradient(135deg, rgba(0, 240, 255, 0.18), rgba(59, 130, 246, 0.24));
+      color: #fff; box-shadow: inset 0 0 0 1px rgba(0, 240, 255, 0.45);
     }
 
     .header-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-
     .edge-chip-top {
       font-family: var(--mono); font-size: 0.7rem; font-weight: 700;
       padding: 4px 9px; border-radius: 999px;
       background: rgba(0, 240, 255, 0.1); border: 1px solid var(--border); color: var(--cyan);
     }
-
     .proto-tag {
-      font-family: var(--mono); font-size: 0.7rem;
-      padding: 4px 9px; border-radius: 7px;
-      border: 1px solid var(--border-soft); color: var(--muted);
-      background: var(--panel);
+      font-family: var(--mono); font-size: 0.7rem; padding: 4px 9px; border-radius: 7px;
+      border: 1px solid var(--border-soft); color: var(--muted); background: var(--panel);
     }
-
     .install-btn {
       display: inline-flex; align-items: center; gap: 5px;
       padding: 6px 11px; border-radius: 8px;
@@ -120,92 +117,60 @@
     /* Main Layout */
     .main-hud { padding: 16px 16px 40px; display: grid; gap: 16px; }
 
+    /* Desktop view toggle: speedtest vs dns */
+    @media (min-width: 769px) {
+      body[data-desktop="speed"] .sec-dns { display: none !important; }
+      body[data-desktop="dns"] .mob-sec-route,
+      body[data-desktop="dns"] .mob-sec-metrics,
+      body[data-desktop="dns"] .core-panel,
+      body[data-desktop="dns"] .mob-sec-history { display: none !important; }
+    }
+
     /* Route Banner */
     .route-banner {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 14px 16px;
-      display: grid;
-      grid-template-columns: 1fr auto 1fr;
-      align-items: center;
-      gap: 12px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+      padding: 14px 16px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px;
     }
-
     .route-node { display: flex; align-items: center; gap: 11px; min-width: 0; }
-    .node-icon {
-      width: 40px; height: 40px; border-radius: 10px;
-      display: grid; place-items: center; flex-shrink: 0;
-    }
+    .node-icon { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; flex-shrink: 0; }
     .node-icon.cyan { background: rgba(0, 240, 255, 0.12); color: var(--cyan); border: 1px solid rgba(0, 240, 255, 0.3); }
     .node-icon.violet { background: rgba(168, 85, 247, 0.14); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.35); }
-
     .node-info { min-width: 0; flex: 1; }
     .node-label { font-family: var(--mono); font-size: 0.64rem; color: var(--muted); letter-spacing: 0.05em; }
-    .node-primary {
-      font-size: 0.9rem; font-weight: 700; color: #fff;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 1px 0;
-    }
-    .node-secondary {
-      font-family: var(--mono); font-size: 0.72rem; color: var(--cyan);
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-
+    .node-primary { font-size: 0.9rem; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 1px 0; }
+    .node-secondary { font-family: var(--mono); font-size: 0.72rem; color: var(--cyan); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .route-arrow { display: flex; align-items: center; gap: 6px; }
     .route-line { width: 24px; height: 1px; background: linear-gradient(90deg, rgba(0, 240, 255, 0.2), rgba(0, 240, 255, 0.75)); }
     .route-tag {
-      font-family: var(--mono); font-size: 0.66rem;
-      padding: 3px 8px; border-radius: 999px;
-      border: 1px solid var(--border); color: var(--cyan);
-      background: rgba(0, 240, 255, 0.08); white-space: nowrap;
+      font-family: var(--mono); font-size: 0.66rem; padding: 3px 8px; border-radius: 999px;
+      border: 1px solid var(--border); color: var(--cyan); background: rgba(0, 240, 255, 0.08); white-space: nowrap;
     }
 
     /* Metrics Row */
     .metrics-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-
     .metric-card {
-      background: var(--panel);
-      border: 1px solid var(--border-soft);
-      border-radius: 14px;
-      padding: 13px 15px;
-      position: relative; overflow: hidden;
-      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+      background: var(--panel); border: 1px solid var(--border-soft); border-radius: 14px;
+      padding: 13px 15px; position: relative; overflow: hidden; transition: border-color 0.25s ease, box-shadow 0.25s ease;
     }
-    .metric-card::before {
-      content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px;
-      background: linear-gradient(90deg, transparent, rgba(59, 130, 246, 0.6), transparent);
-    }
+    .metric-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, transparent, rgba(59, 130, 246, 0.6), transparent); }
     .metric-card.accent-cyan::before { background: linear-gradient(90deg, transparent, var(--cyan), transparent); }
     .metric-card.accent-violet::before { background: linear-gradient(90deg, transparent, var(--violet), transparent); }
     .metric-card.active { border-color: var(--cyan); box-shadow: 0 0 22px rgba(0, 240, 255, 0.14); }
-
     .metric-head { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--muted); font-family: var(--mono); }
     .metric-val { font-family: var(--mono); font-size: 1.9rem; font-weight: 800; margin: 4px 0 2px; color: #fff; }
     .metric-sub { font-family: var(--mono); font-size: 0.72rem; color: var(--muted); }
 
-    /* Desktop Grid: Gauge + Telemetry Side */
+    /* Core Panel */
     .core-panel { display: grid; grid-template-columns: 365px 1fr; gap: 16px; align-items: stretch; }
-
     .gauge-box {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 18px 18px 20px;
-      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
-      position: relative;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      background: var(--panel); border: 1px solid var(--border); border-radius: 18px;
+      padding: 18px 18px 20px; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      position: relative; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
     }
-
     .gauge-svg { width: 100%; max-width: 300px; height: auto; overflow: visible; }
-    .gauge-center {
-      position: absolute; top: 106px; left: 50%; transform: translateX(-50%);
-      text-align: center; pointer-events: none;
-    }
+    .gauge-center { position: absolute; top: 106px; left: 50%; transform: translateX(-50%); text-align: center; pointer-events: none; }
     .phase-tag { font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.14em; color: var(--cyan); margin-bottom: 4px; }
-    .live-speed {
-      font-family: var(--mono); font-size: 2.95rem; font-weight: 800; line-height: 1; color: #fff;
-      text-shadow: 0 0 20px rgba(0, 240, 255, 0.35);
-    }
+    .live-speed { font-family: var(--mono); font-size: 2.95rem; font-weight: 800; line-height: 1; color: #fff; text-shadow: 0 0 20px rgba(0, 240, 255, 0.35); }
     .live-unit { font-family: var(--mono); font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
     .live-mbs { font-family: var(--mono); font-size: 0.74rem; color: var(--green); margin-top: 3px; }
 
@@ -214,180 +179,209 @@
       border: 1px solid var(--cyan);
       background: linear-gradient(135deg, rgba(0, 240, 255, 0.18), rgba(59, 130, 246, 0.28));
       color: #fff; font-family: var(--mono); font-size: 0.96rem; font-weight: 700; letter-spacing: 0.08em;
-      cursor: pointer; transition: all 0.2s ease;
-      box-shadow: 0 0 22px rgba(0, 240, 255, 0.22);
+      cursor: pointer; transition: all 0.2s ease; box-shadow: 0 0 22px rgba(0, 240, 255, 0.22);
     }
-    .start-btn:hover:not(:disabled) {
-      transform: translateY(-2px); box-shadow: 0 0 34px rgba(0, 240, 255, 0.45);
-    }
+    .start-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 0 34px rgba(0, 240, 255, 0.45); }
     .start-btn:disabled { opacity: 0.65; cursor: not-allowed; }
 
     .telemetry-side { display: grid; gap: 15px; }
-
-    .panel-card {
-      background: var(--panel);
-      border: 1px solid var(--border-soft);
-      border-radius: 16px;
-      padding: 15px 16px;
-    }
-
+    .panel-card { background: var(--panel); border: 1px solid var(--border-soft); border-radius: 16px; padding: 15px 16px; }
     .panel-title {
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-      gap: 8px; font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.05em;
-      color: var(--muted); margin-bottom: 11px;
+      gap: 8px; font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 11px;
     }
-
     .status-chip {
-      padding: 2px 9px; border-radius: 999px;
-      background: rgba(0, 240, 255, 0.1); border: 1px solid var(--border);
-      color: var(--cyan); font-size: 0.66rem;
+      padding: 2px 9px; border-radius: 999px; background: rgba(0, 240, 255, 0.1);
+      border: 1px solid var(--border); color: var(--cyan); font-size: 0.66rem;
     }
 
     /* 12-Sample Ping Bar Visualizer */
     .ping-bars {
-      display: grid; grid-template-columns: repeat(12, 1fr);
-      gap: 6px; align-items: end; height: 96px;
-      padding: 8px 6px 4px; border-radius: 10px;
-      background: rgba(4, 7, 15, 0.7); border: 1px solid rgba(255, 255, 255, 0.05);
+      display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; align-items: end; height: 96px;
+      padding: 8px 6px 4px; border-radius: 10px; background: rgba(4, 7, 15, 0.7); border: 1px solid rgba(255, 255, 255, 0.05);
     }
     .ping-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 3px; }
     .ping-val-tiny { font-family: var(--mono); font-size: 0.58rem; color: var(--cyan); min-height: 11px; }
-    .ping-bar-track {
-      width: 100%; flex: 1; display: flex; align-items: flex-end;
-      background: rgba(255, 255, 255, 0.04); border-radius: 4px; overflow: hidden;
-    }
-    .ping-bar-fill {
-      width: 100%; height: 0%; border-radius: 4px 4px 0 0;
-      background: linear-gradient(180deg, var(--cyan), var(--blue)); transition: height 0.25s ease;
-    }
-    .ping-bar-fill.high { background: linear-gradient(180deg, var(--amber), #ef4444); }
+    .ping-bar-track { width: 100%; flex: 1; display: flex; align-items: flex-end; background: rgba(255, 255, 255, 0.04); border-radius: 4px; overflow: hidden; }
+    .ping-bar-fill { width: 100%; height: 0%; border-radius: 4px 4px 0 0; background: linear-gradient(180deg, var(--cyan), var(--blue)); transition: height 0.25s ease; }
+    .ping-bar-fill.high { background: linear-gradient(180deg, var(--amber), var(--red)); }
     .ping-bar-fill.good { background: linear-gradient(180deg, var(--green), var(--cyan)); }
     .ping-idx { font-family: var(--mono); font-size: 0.56rem; color: var(--muted); }
-
-    .ping-stats-bar {
-      display: flex; flex-wrap: wrap; justify-content: space-between;
-      gap: 8px; margin-top: 9px; font-family: var(--mono); font-size: 0.73rem; color: var(--muted);
-    }
+    .ping-stats-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 9px; font-family: var(--mono); font-size: 0.73rem; color: var(--muted); }
     .ping-stats-bar strong { color: #fff; }
 
     /* Waveform */
     .wave-legend { display: flex; align-items: center; gap: 10px; font-size: 0.7rem; }
     .leg-down { color: var(--cyan); }
     .leg-up { color: var(--violet); }
-    #waveCanvas {
-      width: 100%; height: 145px; display: block; border-radius: 10px;
-      background: rgba(4, 7, 15, 0.7); border: 1px solid rgba(255, 255, 255, 0.05);
-    }
-    .progress-bar-wrap {
-      margin-top: 9px; height: 5px; border-radius: 999px;
-      background: rgba(255, 255, 255, 0.07); overflow: hidden;
-    }
-    .progress-bar-fill {
-      height: 100%; width: 0%;
-      background: linear-gradient(90deg, var(--blue), var(--cyan), var(--violet));
-      transition: width 0.15s linear;
-    }
-    .diag-footer {
-      margin-top: 9px; display: flex; flex-wrap: wrap; justify-content: space-between;
-      gap: 8px; font-size: 0.78rem;
-    }
+    #waveCanvas { width: 100%; height: 145px; display: block; border-radius: 10px; background: rgba(4, 7, 15, 0.7); border: 1px solid rgba(255, 255, 255, 0.05); }
+    .progress-bar-wrap { margin-top: 9px; height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
+    .progress-bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--blue), var(--cyan), var(--violet)); transition: width 0.15s linear; }
+    .diag-footer { margin-top: 9px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 0.78rem; }
     .grade-badge { font-family: var(--mono); font-weight: 700; color: var(--green); }
 
-    /* History */
-    .clear-btn {
-      background: none; border: 1px solid var(--border-soft); color: var(--muted);
-      padding: 4px 10px; border-radius: 6px; font-size: 0.72rem; cursor: pointer;
+    /* ================= DNS RESOLVER PROBE STYLES ================= */
+    .sec-dns { display: grid; gap: 15px; }
+
+    .dns-form {
+      display: flex; gap: 10px; flex-wrap: wrap;
     }
+    .dns-input-wrap {
+      flex: 1; min-width: 220px; display: flex; align-items: center; gap: 8px;
+      background: rgba(4, 7, 15, 0.8); border: 1px solid var(--border);
+      border-radius: 12px; padding: 0 14px;
+    }
+    .dns-input-wrap input {
+      width: 100%; height: 44px; background: none; border: none; outline: none;
+      color: #fff; font-family: var(--mono); font-size: 0.94rem;
+    }
+    .dns-submit-btn {
+      height: 44px; padding: 0 22px; border-radius: 12px;
+      border: 1px solid var(--cyan);
+      background: linear-gradient(135deg, rgba(0, 240, 255, 0.2), rgba(59, 130, 246, 0.3));
+      color: #fff; font-weight: 700; font-size: 0.88rem; cursor: pointer;
+      white-space: nowrap;
+    }
+    .dns-submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .dns-chips-row {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 11px;
+    }
+    .chip-label { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); margin-right: 2px; }
+    .type-chip, .preset-chip {
+      font-family: var(--mono); font-size: 0.72rem; padding: 5px 10px; border-radius: 8px;
+      border: 1px solid var(--border-soft); background: rgba(4, 7, 15, 0.65);
+      color: var(--muted); cursor: pointer; transition: all 0.15s ease;
+    }
+    .type-chip.active {
+      border-color: var(--cyan); color: #fff; background: rgba(0, 240, 255, 0.15);
+    }
+    .preset-chip:hover { border-color: var(--cyan); color: var(--cyan); }
+
+    .dns-bench-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+    }
+    .bench-card {
+      background: rgba(4, 7, 15, 0.72); border: 1px solid var(--border-soft);
+      border-radius: 12px; padding: 13px 14px; display: grid; gap: 7px;
+    }
+    .bench-card.fastest { border-color: rgba(16, 185, 129, 0.55); box-shadow: 0 0 18px rgba(16, 185, 129, 0.12); }
+    .bench-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .bench-name { font-weight: 700; font-size: 0.86rem; }
+    .bench-ip { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); }
+    .bench-ms { font-family: var(--mono); font-size: 1.25rem; font-weight: 800; color: var(--cyan); }
+    .bench-bar-track { height: 5px; border-radius: 99px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
+    .bench-bar-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--blue), var(--cyan)); }
+    .bench-card.fastest .bench-bar-fill { background: linear-gradient(90deg, var(--green), var(--cyan)); }
+    .bench-status {
+      display: flex; justify-content: space-between; align-items: center;
+      font-family: var(--mono); font-size: 0.7rem; color: var(--muted);
+    }
+    .badge-ok { color: var(--green); font-weight: 700; }
+    .badge-warn { color: var(--amber); font-weight: 700; }
+    .badge-err { color: var(--red); font-weight: 700; }
+    .bench-preview {
+      font-family: var(--mono); font-size: 0.72rem; color: var(--text);
+      background: rgba(255, 255, 255, 0.03); border-radius: 6px; padding: 6px 8px;
+      word-break: break-all; max-height: 54px; overflow: hidden;
+    }
+
+    .consistency-bar {
+      padding: 10px 14px; border-radius: 10px; font-size: 0.8rem;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.35); color: #6ee7b7;
+    }
+    .consistency-bar.divergent {
+      background: rgba(245, 158, 11, 0.1); border-color: rgba(245, 158, 11, 0.35); color: #fcd34d;
+    }
+    .consistency-bar.empty {
+      background: rgba(148, 163, 184, 0.08); border-color: var(--border-soft); color: var(--muted);
+    }
+
+    .dns-records-list { display: grid; gap: 8px; }
+    .dns-rec-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      background: rgba(4, 7, 15, 0.72); border: 1px solid var(--border-soft);
+      border-radius: 10px; padding: 10px 12px; font-family: var(--mono);
+    }
+    .dns-rec-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+    .rr-badge {
+      min-width: 52px; text-align: center; font-size: 0.68rem; font-weight: 800;
+      padding: 3px 6px; border-radius: 6px; flex-shrink: 0;
+    }
+    .rr-A { background: rgba(0, 240, 255, 0.14); color: var(--cyan); border: 1px solid rgba(0, 240, 255, 0.35); }
+    .rr-AAAA { background: rgba(168, 85, 247, 0.16); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.35); }
+    .rr-CNAME { background: rgba(59, 130, 246, 0.16); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.35); }
+    .rr-MX { background: rgba(16, 185, 129, 0.16); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35); }
+    .rr-TXT { background: rgba(245, 158, 11, 0.14); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); }
+    .rr-NS { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.35); }
+
+    .rr-data-wrap { min-width: 0; flex: 1; }
+    .rr-data { font-size: 0.82rem; color: #fff; word-break: break-all; }
+    .rr-meta { font-size: 0.68rem; color: var(--muted); margin-top: 2px; }
+    .copy-mini {
+      background: rgba(255, 255, 255, 0.06); border: 1px solid var(--border-soft);
+      color: var(--muted); padding: 5px 10px; border-radius: 7px; font-size: 0.7rem;
+      cursor: pointer; flex-shrink: 0;
+    }
+    .copy-mini:hover { border-color: var(--cyan); color: var(--cyan); }
+
+    /* History */
+    .clear-btn { background: none; border: 1px solid var(--border-soft); color: var(--muted); padding: 4px 10px; border-radius: 6px; font-size: 0.72rem; cursor: pointer; }
     .history-table-wrap { overflow-x: auto; }
     .history-table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 0.78rem; }
-    .history-table th, .history-table td {
-      text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border-soft); white-space: nowrap;
-    }
+    .history-table th, .history-table td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border-soft); white-space: nowrap; }
     .history-table th { color: var(--muted); font-weight: 500; font-size: 0.72rem; }
     .empty-row { text-align: center !important; color: var(--muted); padding: 20px !important; }
 
-    /* Mobile App Cards for History */
     .mobile-history-cards { display: none; gap: 10px; }
-    .mh-card {
-      background: rgba(4, 7, 15, 0.7); border: 1px solid var(--border-soft);
-      border-radius: 12px; padding: 12px 14px; font-family: var(--mono);
-    }
+    .mh-card { background: rgba(4, 7, 15, 0.7); border: 1px solid var(--border-soft); border-radius: 12px; padding: 12px 14px; font-family: var(--mono); }
     .mh-top { display: flex; justify-content: space-between; font-size: 0.74rem; color: var(--muted); margin-bottom: 8px; }
     .mh-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
     .mh-grid span { display: block; font-size: 0.66rem; color: var(--muted); }
     .mh-grid strong { font-size: 1rem; }
 
-    /* Bottom Native Mobile App Tab Bar (shown only on mobile <= 768px) */
+    /* Bottom Native Mobile App Tab Bar (4 tabs) */
     .mobile-tabbar {
-      display: none;
-      position: fixed; bottom: 0; left: 0; right: 0; z-index: 45;
-      background: rgba(6, 11, 24, 0.96);
-      border-top: 1px solid var(--border);
-      padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
+      display: none; position: fixed; bottom: 0; left: 0; right: 0; z-index: 45;
+      background: rgba(6, 11, 24, 0.97); border-top: 1px solid var(--border);
+      padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+      grid-template-columns: repeat(4, 1fr); gap: 4px;
     }
     .tab-btn {
       background: none; border: none; color: var(--muted);
       display: flex; flex-direction: column; align-items: center; gap: 3px;
-      padding: 6px 4px; border-radius: 10px; font-size: 0.7rem; font-weight: 600;
-      cursor: pointer; transition: all 0.18s ease;
+      padding: 6px 2px; border-radius: 10px; font-size: 0.68rem; font-weight: 600; cursor: pointer;
     }
-    .tab-btn.active {
-      color: var(--cyan);
-      background: rgba(0, 240, 255, 0.1);
-    }
+    .tab-btn.active { color: var(--cyan); background: rgba(0, 240, 255, 0.1); }
 
-    /* Install Modal */
-    .modal-backdrop {
-      position: fixed; inset: 0; z-index: 60;
-      background: rgba(2, 6, 16, 0.8); backdrop-filter: blur(8px);
-      display: grid; place-items: center; padding: 20px;
-    }
-    .modal-card {
-      position: relative; width: 100%; max-width: 440px;
-      background: #0b1324; border: 1px solid var(--border);
-      border-radius: 18px; padding: 22px 20px;
-      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
-    }
-    .modal-close {
-      position: absolute; top: 14px; right: 14px;
-      width: 32px; height: 32px; border-radius: 50%; border: none;
-      background: rgba(255, 255, 255, 0.08); color: #fff; font-size: 1.2rem; cursor: pointer;
-    }
+    /* Install Modal & Toast */
+    .modal-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(2, 6, 16, 0.8); backdrop-filter: blur(8px); display: grid; place-items: center; padding: 20px; }
+    .modal-card { position: relative; width: 100%; max-width: 440px; background: #0b1324; border: 1px solid var(--border); border-radius: 18px; padding: 22px 20px; box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65); }
+    .modal-close { position: absolute; top: 14px; right: 14px; width: 32px; height: 32px; border-radius: 50%; border: none; background: rgba(255, 255, 255, 0.08); color: #fff; font-size: 1.2rem; cursor: pointer; }
     .modal-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
     .modal-head img { width: 46px; height: 46px; border-radius: 12px; border: 1px solid var(--border); }
     .modal-head h3 { font-size: 1.02rem; margin-bottom: 2px; }
     .modal-head p { font-size: 0.76rem; color: var(--muted); }
     .install-steps { display: grid; gap: 10px; margin: 12px 0 16px; }
-    .step-item {
-      display: flex; align-items: flex-start; gap: 10px;
-      background: rgba(4, 7, 15, 0.65); border: 1px solid var(--border-soft);
-      border-radius: 10px; padding: 10px 12px; font-size: 0.82rem; line-height: 1.5;
-    }
-    .step-num {
-      width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0;
-      background: rgba(0, 240, 255, 0.16); color: var(--cyan);
-      font-family: var(--mono); font-size: 0.72rem; font-weight: 700;
-      display: grid; place-items: center;
-    }
-    .wx-tip {
-      font-size: 0.75rem; color: var(--amber);
-      background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.3);
-      border-radius: 8px; padding: 8px 10px; margin-bottom: 12px;
-    }
+    .step-item { display: flex; align-items: flex-start; gap: 10px; background: rgba(4, 7, 15, 0.65); border: 1px solid var(--border-soft); border-radius: 10px; padding: 10px 12px; font-size: 0.82rem; line-height: 1.5; }
+    .step-num { width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0; background: rgba(0, 240, 255, 0.16); color: var(--cyan); font-family: var(--mono); font-size: 0.72rem; font-weight: 700; display: grid; place-items: center; }
+    .wx-tip { font-size: 0.75rem; color: var(--amber); background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 8px; padding: 8px 10px; margin-bottom: 12px; }
     .modal-tabs { display: flex; gap: 8px; margin-bottom: 10px; }
-    .modal-tab {
-      flex: 1; padding: 7px 10px; border-radius: 8px; font-size: 0.78rem; font-weight: 600;
-      background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border-soft);
-      color: var(--muted); cursor: pointer;
-    }
+    .modal-tab { flex: 1; padding: 7px 10px; border-radius: 8px; font-size: 0.78rem; font-weight: 600; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border-soft); color: var(--muted); cursor: pointer; }
     .modal-tab.active { background: rgba(0, 240, 255, 0.14); border-color: var(--cyan); color: #fff; }
 
-    /* Mobile App Mode (<= 768px): Native 3-Tab Bottom Nav + One-Screen Speed View */
+    .toast {
+      position: fixed; bottom: 82px; left: 50%; transform: translateX(-50%); z-index: 80;
+      background: #0f172a; border: 1px solid var(--cyan); color: #fff;
+      padding: 8px 18px; border-radius: 999px; font-size: 0.82rem; font-family: var(--mono);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Mobile App Mode (<= 768px) */
     @media (max-width: 768px) {
       body { padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
-      .badge-ver, .proto-tag { display: none; }
+      .desktop-nav, .badge-ver, .proto-tag { display: none; }
       .mobile-tabbar { display: grid; }
       .route-banner { grid-template-columns: 1fr; gap: 8px; padding: 11px 13px; }
       .route-arrow { display: none; }
@@ -398,24 +392,30 @@
       .gauge-svg { max-width: 265px; }
       .gauge-center { top: 92px; }
       .live-speed { font-size: 2.55rem; }
+      .dns-bench-grid { grid-template-columns: 1fr; }
       .history-table-wrap { display: none; }
       .mobile-history-cards { display: grid; }
 
-      /* Tab visibility control on mobile */
       body[data-tab="speed"] .mob-sec-scope,
+      body[data-tab="speed"] .sec-dns,
       body[data-tab="speed"] .mob-sec-history { display: none !important; }
 
       body[data-tab="scope"] .mob-sec-route,
       body[data-tab="scope"] .mob-sec-metrics,
       body[data-tab="scope"] .mob-sec-gauge,
+      body[data-tab="scope"] .sec-dns,
       body[data-tab="scope"] .mob-sec-history { display: none !important; }
+
+      body[data-tab="dns"] .mob-sec-route,
+      body[data-tab="dns"] .mob-sec-metrics,
+      body[data-tab="dns"] .core-panel,
+      body[data-tab="dns"] .mob-sec-history { display: none !important; }
 
       body[data-tab="history"] .mob-sec-route,
       body[data-tab="history"] .mob-sec-metrics,
-      body[data-tab="history"] .mob-sec-gauge,
-      body[data-tab="history"] .mob-sec-scope { display: none !important; }
+      body[data-tab="history"] .core-panel,
+      body[data-tab="history"] .sec-dns { display: none !important; }
 
-      /* On mobile Speed tab, show Gauge BEFORE the 4 metric cards for native app feel */
       body[data-tab="speed"] .main-hud { display: flex; flex-direction: column; gap: 12px; }
       body[data-tab="speed"] .mob-sec-route { order: 1; }
       body[data-tab="speed"] .core-panel { order: 2; }
@@ -423,7 +423,7 @@
     }
   </style>
 </head>
-<body data-tab="speed">
+<body data-tab="speed" data-desktop="speed">
   <div class="bg-grid"></div>
   <div class="bg-glow"></div>
 
@@ -432,8 +432,15 @@
       <div class="logo">
         <img src="/icon-192.png" alt="HyperSpeed" />
         <span class="logo-text">HYPER<span>SPEED</span></span>
-        <span class="badge-ver">EDGE v4.1</span>
+        <span class="badge-ver">EDGE v4.2</span>
       </div>
+
+      <!-- Desktop Mode Switcher -->
+      <nav class="desktop-nav" id="desktopNav">
+        <button class="dnav-btn active" data-view="speed">⚡ 网络测速</button>
+        <button class="dnav-btn" data-view="dns">🌐 域名解析</button>
+      </nav>
+
       <div class="header-actions">
         <span class="edge-chip-top" id="edgeChipTop">EDGE</span>
         <span class="proto-tag" id="protoTag">HTTP/3</span>
@@ -524,10 +531,7 @@
             </linearGradient>
             <filter id="neonGlow" filterUnits="userSpaceOnUse" x="0" y="0" width="320" height="260">
               <feGaussianBlur stdDeviation="4.5" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
+              <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
             </filter>
           </defs>
           <circle cx="160" cy="150" r="126" fill="none" stroke="rgba(0,240,255,0.10)" stroke-width="1" stroke-dasharray="4 6" />
@@ -572,14 +576,72 @@
             </div>
           </div>
           <canvas id="waveCanvas" width="560" height="145"></canvas>
-          <div class="progress-bar-wrap">
-            <div class="progress-bar-fill" id="progressFill"></div>
-          </div>
+          <div class="progress-bar-wrap"><div class="progress-bar-fill" id="progressFill"></div></div>
           <div class="diag-footer">
             <span>综合评级：<strong id="gradeBadge" class="grade-badge">--</strong></span>
             <span id="diagQuality" style="color:var(--muted);">Cloudflare 全球边缘直连测速</span>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- ================= DNS RESOLVER PROBE SECTION ================= -->
+    <section class="sec-dns">
+      <div class="panel-card">
+        <div class="panel-title">
+          <span>DNS 域名解析实验室 (MULTI-DOH RESOLVER PROBE)</span>
+          <span class="status-chip" id="dnsStatusChip">READY</span>
+        </div>
+
+        <form class="dns-form" id="dnsForm">
+          <div class="dns-input-wrap">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#00f0ff" stroke-width="2">
+              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+            </svg>
+            <input type="text" id="dnsDomainInput" placeholder="输入域名或粘贴网址（如 hk01.one、github.com）" autocomplete="off" autocapitalize="none" spellcheck="false" />
+          </div>
+          <button type="submit" class="dns-submit-btn" id="dnsQueryBtn">立即解析</button>
+        </form>
+
+        <div class="dns-chips-row" id="dnsTypeChips">
+          <span class="chip-label">记录类型:</span>
+          <button type="button" class="type-chip active" data-type="ALL">ALL 全查</button>
+          <button type="button" class="type-chip" data-type="A">A</button>
+          <button type="button" class="type-chip" data-type="AAAA">AAAA</button>
+          <button type="button" class="type-chip" data-type="CNAME">CNAME</button>
+          <button type="button" class="type-chip" data-type="MX">MX</button>
+          <button type="button" class="type-chip" data-type="TXT">TXT</button>
+          <button type="button" class="type-chip" data-type="NS">NS</button>
+        </div>
+
+        <div class="dns-chips-row" id="dnsPresets">
+          <span class="chip-label">快捷测试:</span>
+          <button type="button" class="preset-chip" data-domain="speed.hk01.one">speed.hk01.one</button>
+          <button type="button" class="preset-chip" data-domain="hk01.one">hk01.one</button>
+          <button type="button" class="preset-chip" data-domain="github.com">github.com</button>
+          <button type="button" class="preset-chip" data-domain="google.com">google.com</button>
+          <button type="button" class="preset-chip" data-domain="baidu.com">baidu.com</button>
+        </div>
+      </div>
+
+      <!-- 3-Source DoH Benchmark -->
+      <div class="panel-card hidden" id="dnsResultPanel">
+        <div class="panel-title">
+          <span>三源 DOH 解析延迟对比 · <strong id="dnsResultTitle" style="color:#fff;">--</strong></span>
+          <span class="status-chip" id="dnsCountChip">0 条记录</span>
+        </div>
+
+        <div class="dns-bench-grid" id="dnsBenchGrid"></div>
+
+        <div class="consistency-bar empty" id="dnsConsistency" style="margin: 13px 0;">
+          <span>等待解析...</span>
+        </div>
+
+        <div class="panel-title" style="margin-top: 6px;">
+          <span>解析记录明细 (RECORDS)</span>
+          <span style="font-size:0.68rem;color:var(--muted);">点击右侧按钮可一键复制</span>
+        </div>
+        <div class="dns-records-list" id="dnsRecordsList"></div>
       </div>
     </section>
 
@@ -606,7 +668,7 @@
     </section>
   </main>
 
-  <!-- Native Mobile Bottom Tab Navigation -->
+  <!-- Native Mobile Bottom 4-Tab Bar -->
   <nav class="mobile-tabbar" id="mobileTabbar">
     <button class="tab-btn active" data-target="speed">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -619,6 +681,12 @@
         <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
       </svg>
       <span>示波器</span>
+    </button>
+    <button class="tab-btn" data-target="dns">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+      </svg>
+      <span>解析</span>
     </button>
     <button class="tab-btn" data-target="history">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -660,6 +728,8 @@
     </div>
   </div>
 
+  <div class="toast hidden" id="toast"></div>
+
   <script>
     const SCALE_STEPS = [0, 5, 10, 25, 50, 100, 250, 500, 1000];
     const START_ANGLE = -210, END_ANGLE = 30, CX = 160, CY = 150, R = 108;
@@ -667,7 +737,20 @@
     let isRunning = false;
     let downWave = [], upWave = [];
     let deferredPrompt = null;
+    let selectedDnsType = 'ALL';
     let netInfo = { ip: 'Detecting...', connIp: '', isp: '', edgeCode: '--', edgeLocation: 'Cloudflare Edge' };
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => t.classList.add('hidden'), 2200);
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
 
     function polarToCartesian(cx, cy, r, deg) {
       const rad = (deg * Math.PI) / 180;
@@ -898,21 +981,18 @@
       return buf;
     }
 
-    // Two-stage progressive adaptive upload (fixes HTTP/2 multiplexing starvation on slow mobile/VPN uplinks!)
     async function runUploadTest() {
       document.getElementById('phaseTag').textContent = 'UPLOAD PROBE';
       document.getElementById('waveStatus').textContent = 'UPLOADING';
       setActiveCard('cardUp');
       upWave = [];
 
-      // Stage 1: Single 128KB probe so even a 0.3 Mbps mobile/VPN link completes quickly and NEVER returns 0.0!
       const probeSize = 128 * 1024;
-      const probeBuf = makePayload(probeSize);
       let probeMbps = 0;
       const pStart = performance.now();
       try {
         const pr = await fetch(`/api/upload?probe=1&t=${Date.now()}`, {
-          method: 'POST', body: probeBuf,
+          method: 'POST', body: makePayload(probeSize),
           headers: { 'Content-Type': 'application/octet-stream' },
           cache: 'no-store', signal: AbortSignal.timeout(8000)
         });
@@ -928,7 +1008,6 @@
         }
       } catch {}
 
-      // Stage 2: Pick optimal concurrency & chunk size based on real Stage 1 probe
       document.getElementById('phaseTag').textContent = 'UPLOAD STREAM';
       let STREAMS = 3, chunkBytes = 256 * 1024;
       if (probeMbps >= 60) { STREAMS = 6; chunkBytes = 1024 * 1024; }
@@ -940,8 +1019,7 @@
       const DURATION_MS = 8000;
       let stopLaunching = false;
       let totalConfirmedBytes = 0, firstConfirmTs = 0, firstChunkBytes = 0, lastConfirmTs = 0, completedCount = 0;
-      const completedEvents = [];
-      const controllers = [];
+      const completedEvents = [], controllers = [];
       const tStart = performance.now();
 
       const sampler = setInterval(() => {
@@ -1049,10 +1127,7 @@
 
       mCards.innerHTML = list.map(i => `
         <div class="mh-card">
-          <div class="mh-top">
-            <span>${i.time} · ${i.edge}</span>
-            <span style="color:#10b981;">${i.grade}</span>
-          </div>
+          <div class="mh-top"><span>${i.time} · ${i.edge}</span><span style="color:#10b981;">${i.grade}</span></div>
           <div style="font-size:0.72rem;color:var(--muted);margin-bottom:8px;">IP: ${i.ip}</div>
           <div class="mh-grid">
             <div><span>PING</span><strong>${i.ping}ms</strong></div>
@@ -1060,6 +1135,134 @@
             <div><span>上传</span><strong style="color:#a855f7;">${i.up}</strong></div>
           </div>
         </div>`).join('');
+    }
+
+    // ================= DNS RESOLVER ENGINE =================
+    window.copyDnsValue = async function(val) {
+      try {
+        await navigator.clipboard.writeText(val);
+        showToast('已复制: ' + (val.length > 28 ? val.slice(0, 28) + '...' : val));
+      } catch {
+        showToast('复制失败，请长按文本复制');
+      }
+    };
+
+    async function runDnsLookup(domainInput) {
+      const domain = (domainInput || document.getElementById('dnsDomainInput').value).trim();
+      if (!domain) { showToast('请输入要解析的域名'); return; }
+
+      const btn = document.getElementById('dnsQueryBtn');
+      const statusChip = document.getElementById('dnsStatusChip');
+      btn.disabled = true;
+      btn.textContent = '解析中...';
+      statusChip.textContent = 'RESOLVING';
+
+      try {
+        const res = await fetch(`/api/dns?name=${encodeURIComponent(domain)}&type=${encodeURIComponent(selectedDnsType)}&t=${Date.now()}`, { cache: 'no-store' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || '解析失败');
+
+        document.getElementById('dnsDomainInput').value = data.domain;
+        document.getElementById('dnsResultPanel').classList.remove('hidden');
+        document.getElementById('dnsResultTitle').textContent = `${data.domain} (${data.type})`;
+        document.getElementById('dnsCountChip').textContent = `${data.records.length} 条记录`;
+        statusChip.textContent = `DONE · ${data.colo}`;
+
+        // Render 3-source DoH benchmark cards
+        const okResolvers = data.resolvers.filter(r => r.ok);
+        const minMs = okResolvers.length ? Math.min(...okResolvers.map(r => r.latencyMs)) : 0;
+        const maxMs = Math.max(100, ...data.resolvers.map(r => r.latencyMs));
+
+        document.getElementById('dnsBenchGrid').innerHTML = data.resolvers.map(r => {
+          const isFastest = r.ok && r.latencyMs === minMs && okResolvers.length > 0;
+          const pct = Math.max(8, Math.min(100, (r.latencyMs / maxMs) * 100));
+          const stClass = r.status === 'NOERROR' ? 'badge-ok' : r.status === 'NXDOMAIN' ? 'badge-warn' : 'badge-err';
+          const preview = r.answers.length
+            ? r.answers.slice(0, 3).map(a => a.data).join(' / ')
+            : (r.status === 'NXDOMAIN' ? '域名不存在 (NXDOMAIN)' : '无该类型记录');
+          return `
+            <div class="bench-card ${isFastest ? 'fastest' : ''}">
+              <div class="bench-head">
+                <div>
+                  <div class="bench-name">${escapeHtml(r.name)} ${isFastest ? '<span style="color:#10b981;font-size:0.7rem;">⚡最快</span>' : ''}</div>
+                  <div class="bench-ip">${escapeHtml(r.ip)}</div>
+                </div>
+                <div class="bench-ms">${r.latencyMs}<span style="font-size:0.72rem;color:var(--muted);">ms</span></div>
+              </div>
+              <div class="bench-bar-track"><div class="bench-bar-fill" style="width:${pct}%"></div></div>
+              <div class="bench-status">
+                <span class="${stClass}">${escapeHtml(r.status)}</span>
+                <span>${r.answers.length} 条应答</span>
+              </div>
+              <div class="bench-preview">${escapeHtml(preview)}</div>
+            </div>`;
+        }).join('');
+
+        // Consistency bar
+        const consEl = document.getElementById('dnsConsistency');
+        if (data.consistency === 'consistent') {
+          consEl.className = 'consistency-bar';
+          consEl.innerHTML = '<span>✅ <strong>多源解析一致</strong>：Cloudflare / Google / 阿里 DNS 返回完全一致的解析记录</span><span>全球同步正常</span>';
+        } else if (data.consistency === 'divergent') {
+          consEl.className = 'consistency-bar divergent';
+          consEl.innerHTML = '<span>⚡ <strong>检测到智能分区解析 / CDN 调度</strong>：不同 DNS 源返回了各自的就近节点 IP</span><span>正常 CDN 行为或分地区解析</span>';
+        } else {
+          consEl.className = 'consistency-bar empty';
+          consEl.innerHTML = `<span>ℹ️ <strong>${data.records.length > 0 ? '已完成全记录扫描' : '未查询到该类型的解析记录'}</strong></span><span>节点 ${escapeHtml(data.colo)}</span>`;
+        }
+
+        // Render records list
+        const recEl = document.getElementById('dnsRecordsList');
+        if (!data.records.length) {
+          recEl.innerHTML = '<div class="empty-row">该域名当前没有对应的解析记录（如仅配置了 NS 记录，请尝试选择 ALL 全查或 NS）</div>';
+        } else {
+          recEl.innerHTML = data.records.map(rec => {
+            const safeVal = escapeHtml(rec.data);
+            const jsVal = JSON.stringify(rec.data).replace(/"/g, '&quot;');
+            return `
+              <div class="dns-rec-row">
+                <div class="dns-rec-left">
+                  <span class="rr-badge rr-${escapeHtml(rec.type)}">${escapeHtml(rec.type)}</span>
+                  <div class="rr-data-wrap">
+                    <div class="rr-data">${safeVal}</div>
+                    <div class="rr-meta">${escapeHtml(rec.name)} · TTL ${rec.ttl}s</div>
+                  </div>
+                </div>
+                <button class="copy-mini" onclick="copyDnsValue(${jsVal})">复制</button>
+              </div>`;
+          }).join('');
+        }
+      } catch (err) {
+        statusChip.textContent = 'ERROR';
+        showToast(err.message || '域名解析失败');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '立即解析';
+      }
+    }
+
+    function initDnsTool() {
+      document.querySelectorAll('#dnsTypeChips .type-chip').forEach(chip => {
+        chip.onclick = () => {
+          document.querySelectorAll('#dnsTypeChips .type-chip').forEach(c => c.classList.remove('active'));
+          chip.classList.add('active');
+          selectedDnsType = chip.dataset.type;
+          const cur = document.getElementById('dnsDomainInput').value.trim();
+          if (cur) runDnsLookup(cur);
+        };
+      });
+
+      document.querySelectorAll('#dnsPresets .preset-chip').forEach(chip => {
+        chip.onclick = () => {
+          document.getElementById('dnsDomainInput').value = chip.dataset.domain;
+          runDnsLookup(chip.dataset.domain);
+        };
+      });
+
+      document.getElementById('dnsForm').onsubmit = e => {
+        e.preventDefault();
+        runDnsLookup();
+      };
     }
 
     async function detectNetworkInfo() {
@@ -1126,12 +1329,9 @@
 
         saveHistory({
           time: new Date().toLocaleTimeString('zh-CN', { hour12: false }),
-          ip: netInfo.ip,
-          edge: netInfo.edgeCode,
-          ping: avgPing.toFixed(1),
-          jitter: jitter.toFixed(1),
-          down: downMbps.toFixed(1),
-          up: upMbps.toFixed(1),
+          ip: netInfo.ip, edge: netInfo.edgeCode,
+          ping: avgPing.toFixed(1), jitter: jitter.toFixed(1),
+          down: downMbps.toFixed(1), up: upMbps.toFixed(1),
           grade: rating.grade
         });
       } catch {
@@ -1144,7 +1344,21 @@
       }
     }
 
-    function initMobileTabs() {
+    function initNavigation() {
+      // Desktop top switcher
+      document.querySelectorAll('#desktopNav .dnav-btn').forEach(btn => {
+        btn.onclick = () => {
+          document.querySelectorAll('#desktopNav .dnav-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          document.body.setAttribute('data-desktop', btn.dataset.view);
+          if (btn.dataset.view === 'dns' && !document.getElementById('dnsDomainInput').value) {
+            document.getElementById('dnsDomainInput').value = 'speed.hk01.one';
+            runDnsLookup('speed.hk01.one');
+          }
+        };
+      });
+
+      // Mobile bottom 4-tab bar
       document.querySelectorAll('#mobileTabbar .tab-btn').forEach(btn => {
         btn.onclick = () => {
           document.querySelectorAll('#mobileTabbar .tab-btn').forEach(b => b.classList.remove('active'));
@@ -1152,14 +1366,16 @@
           document.body.setAttribute('data-tab', btn.dataset.target);
           window.scrollTo(0, 0);
           if (btn.dataset.target === 'scope') drawWave();
+          if (btn.dataset.target === 'dns' && !document.getElementById('dnsDomainInput').value) {
+            document.getElementById('dnsDomainInput').value = 'speed.hk01.one';
+            runDnsLookup('speed.hk01.one');
+          }
         };
       });
     }
 
     function initPwa() {
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('/sw.js').catch(() => {});
-      }
+      if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/sw.js').catch(() => {}); }
       const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
       const installBtn = document.getElementById('installBtn');
       if (isStandalone) { installBtn.classList.add('hidden'); return; }
@@ -1215,7 +1431,8 @@
     renderHistory();
     drawWave();
     detectNetworkInfo();
-    initMobileTabs();
+    initNavigation();
+    initDnsTool();
     initPwa();
 
     document.getElementById('startBtn').onclick = startSpeedTest;

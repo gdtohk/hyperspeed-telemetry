@@ -1,0 +1,14 @@
+{
+  "name": "hyperspeed-telemetry",
+  "version": "3.1.0",
+  "description": "HyperSpeed Telemetry v3.1 - Cyber-styled zero-dependency Node.js network speedtest",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "build": "node scripts/build.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "license": "MIT"
+}

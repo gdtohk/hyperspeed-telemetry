@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HyperSpeed v3.1 · 赛博网络测速终端</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="bg-glow"></div>
+
+  <header class="hud-header">
+    <div class="container header-inner">
+      <div class="logo">
+        <span class="pulse-dot"></span>
+        <span class="logo-text">HYPER<span>SPEED</span></span>
+        <span class="badge-ver">TELEMETRY v3.1</span>
+      </div>
+      <div class="header-status">
+        <span class="proto-tag" id="protoTag">HTTPS / TLS</span>
+        <span class="status-live" id="globalStatus">READY</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-hud">
+    <!-- Network Route Topology Banner: Client -> Edge -> Target Server -->
+    <section class="route-banner">
+      <div class="route-node">
+        <div class="node-icon cyan">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>
+          </svg>
+        </div>
+        <div class="node-info">
+          <div class="node-label">客户端代理/本机网络 (CLIENT)</div>
+          <div class="node-primary" id="clientIsp">正在识别运营商...</div>
+          <div class="node-secondary" id="clientIpDetail">IPv4 探测中...</div>
+        </div>
+      </div>
+
+      <div class="route-arrow">
+        <span class="route-line"></span>
+        <span class="route-tag" id="edgeHopRtt">EDGE</span>
+        <span class="route-line"></span>
+      </div>
+
+      <div class="route-node">
+        <div class="node-icon blue">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+          </svg>
+        </div>
+        <div class="node-info">
+          <div class="node-label">接入边缘节点 (CLOUDFLARE)</div>
+          <div class="node-primary" id="edgeLocation">探测中...</div>
+          <div class="node-secondary" id="edgeMeta">Anycast 接入网关</div>
+        </div>
+      </div>
+
+      <div class="route-arrow">
+        <span class="route-line"></span>
+        <span class="route-tag" id="vpsHopRtt">VPS</span>
+        <span class="route-line"></span>
+      </div>
+
+      <div class="route-node">
+        <div class="node-icon violet">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/>
+            <line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/>
+          </svg>
+        </div>
+        <div class="node-info">
+          <div class="node-label">测速目标服务器 (SERVER)</div>
+          <div class="node-primary" id="serverName">Hetzner VPS · alloc-ea32c5</div>
+          <div class="node-secondary" id="serverLocation">Helsinki, Finland (46.62.186.136)</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Top 4 Telemetry Cards -->
+    <section class="metrics-row">
+      <div class="metric-card" id="cardPing">
+        <div class="metric-head">
+          <span>PING 延迟</span>
+          <span class="unit">ms</span>
+        </div>
+        <div class="metric-val" id="valPing">--</div>
+        <div class="metric-sub" id="subPing">12次采样均值</div>
+      </div>
+
+      <div class="metric-card" id="cardJitter">
+        <div class="metric-head">
+          <span>JITTER 抖动</span>
+          <span class="unit">ms</span>
+        </div>
+        <div class="metric-val" id="valJitter">--</div>
+        <div class="metric-sub" id="subJitter">网络稳定性</div>
+      </div>
+
+      <div class="metric-card accent-cyan" id="cardDown">
+        <div class="metric-head">
+          <span>DOWNLOAD 下载</span>
+          <span class="unit">Mbps</span>
+        </div>
+        <div class="metric-val" id="valDown">--</div>
+        <div class="metric-sub" id="subDown">0.00 MB/s</div>
+      </div>
+
+      <div class="metric-card accent-violet" id="cardUp">
+        <div class="metric-head">
+          <span>UPLOAD 上传</span>
+          <span class="unit">Mbps</span>
+        </div>
+        <div class="metric-val" id="valUp">--</div>
+        <div class="metric-sub" id="subUp">0.00 MB/s</div>
+      </div>
+    </section>
+
+    <!-- Center Gauge + Live Waveform & 12-Sample Ping Scope -->
+    <section class="core-panel">
+      <div class="gauge-box">
+        <svg class="gauge-svg" viewBox="0 0 320 260" overflow="visible">
+          <defs>
+            <linearGradient id="gaugeGrad" gradientUnits="userSpaceOnUse" x1="52" y1="210" x2="268" y2="70">
+              <stop offset="0%" stop-color="#3b82f6" />
+              <stop offset="50%" stop-color="#00f0ff" />
+              <stop offset="100%" stop-color="#10b981" />
+            </linearGradient>
+            <linearGradient id="uploadGrad" gradientUnits="userSpaceOnUse" x1="52" y1="210" x2="268" y2="70">
+              <stop offset="0%" stop-color="#6366f1" />
+              <stop offset="55%" stop-color="#a855f7" />
+              <stop offset="100%" stop-color="#ec4899" />
+            </linearGradient>
+            <filter id="neonGlow" filterUnits="userSpaceOnUse" x="0" y="0" width="320" height="260">
+              <feGaussianBlur stdDeviation="4.5" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+
+          <circle cx="160" cy="150" r="126" fill="none" stroke="rgba(0,240,255,0.10)" stroke-width="1" stroke-dasharray="4 6" />
+          <circle cx="160" cy="150" r="90" fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="1" />
+          <path id="gaugeTrack" d="" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="16" stroke-linecap="round" />
+          <path id="gaugeArc" d="" fill="none" stroke="url(#gaugeGrad)" stroke-width="16" stroke-linecap="round" filter="url(#neonGlow)" />
+          <g id="gaugeTicks"></g>
+        </svg>
+
+        <div class="gauge-center">
+          <div class="phase-tag" id="phaseTag">SYSTEM READY</div>
+          <div class="live-speed" id="liveSpeed">0.0</div>
+          <div class="live-unit">Mbps</div>
+          <div class="live-mbs" id="liveMbs">0.00 MB/s</div>
+        </div>
+
+        <button class="start-btn" id="startBtn">
+          <span id="startBtnText">启动测速</span>
+        </button>
+      </div>
+
+      <!-- Right Side: 12-Sample Ping Visualizer + Dual Bandwidth Waveform -->
+      <div class="telemetry-side">
+        <div class="panel-card">
+          <div class="panel-title">
+            <span>12× 连续往返采样示波器 (VPS RTT PROBE)</span>
+            <span class="status-chip" id="pingCounter">0 / 12 SAMPLES</span>
+          </div>
+          <div class="ping-bars" id="pingBars"></div>
+          <div class="ping-stats-bar">
+            <span>最低: <strong id="diagMinPing">-- ms</strong></span>
+            <span>平均: <strong id="diagAvgPing">-- ms</strong></span>
+            <span>最高: <strong id="diagMaxPing">-- ms</strong></span>
+            <span>就近边缘: <strong id="diagEdgePing">-- ms</strong></span>
+            <span>丢包: <strong id="diagLoss">0%</strong></span>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-title">
+            <span>REAL-TIME BANDWIDTH WAVEFORM</span>
+            <div class="wave-legend">
+              <span class="leg-down">● 下载</span>
+              <span class="leg-up">● 上传</span>
+              <span class="status-chip" id="waveStatus">STANDBY</span>
+            </div>
+          </div>
+          <canvas id="waveCanvas" width="560" height="145"></canvas>
+          <div class="progress-bar-wrap">
+            <div class="progress-bar-fill" id="progressFill"></div>
+          </div>
+          <div class="diag-footer">
+            <span>综合评级：<strong id="gradeBadge" class="grade-badge">--</strong></span>
+            <span id="diagQuality" style="color:var(--muted);">点击「启动测速」开始全链路检测</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- History Log -->
+    <section class="panel-card history-panel">
+      <div class="panel-title">
+        <span>TELEMETRY HISTORY LOG</span>
+        <button class="clear-btn" id="clearHistoryBtn">清空记录</button>
+      </div>
+      <div class="history-table-wrap">
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th>时间</th>
+              <th>客户端 IPv4</th>
+              <th>边缘 / 节点</th>
+              <th>VPS延迟 (ms)</th>
+              <th>抖动 (ms)</th>
+              <th>下载 (Mbps)</th>
+              <th>上传 (Mbps)</th>
+              <th>评价</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody">
+            <tr><td colspan="8" class="empty-row">暂无测速记录，点击「启动测速」开始检测</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

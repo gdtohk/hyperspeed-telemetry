@@ -1,0 +1,15 @@
+[Unit]
+Description=HyperSpeed Telemetry Web Service
+After=network.target
+
+[Service]
+Type=simple
+User=preparesh
+WorkingDirectory=/home/preparesh/speedtest
+ExecStart=/usr/bin/node /home/preparesh/speedtest/server.js
+Restart=always
+RestartSec=3
+Environment=PORT=3000
+
+[Install]
+WantedBy=multi-user.target

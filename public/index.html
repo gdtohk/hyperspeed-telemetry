@@ -1,0 +1,1408 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HyperSpeed v3.1 · 赛博网络测速终端</title>
+  <style>
+:root {
+  --bg: #04070f;
+  --panel: rgba(11, 18, 34, 0.84);
+  --border: rgba(0, 240, 255, 0.16);
+  --border-soft: rgba(255, 255, 255, 0.08);
+  --text: #e2e8f0;
+  --muted: #7c8ea6;
+  --cyan: #00f0ff;
+  --blue: #3b82f6;
+  --violet: #a855f7;
+  --green: #10b981;
+  --amber: #f59e0b;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  background-color: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+  position: relative;
+}
+
+.bg-grid {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  background-image:
+    linear-gradient(rgba(0, 240, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 240, 255, 0.045) 1px, transparent 1px);
+  background-size: 38px 38px;
+  mask-image: radial-gradient(ellipse at 50% 30%, #000 40%, transparent 85%);
+}
+
+.bg-glow {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(650px 420px at 18% 8%, rgba(0, 240, 255, 0.12), transparent 65%),
+    radial-gradient(650px 420px at 84% 82%, rgba(168, 85, 247, 0.13), transparent 65%);
+  pointer-events: none;
+}
+
+.container {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+/* Header */
+.hud-header {
+  border-bottom: 1px solid var(--border);
+  background: rgba(4, 7, 15, 0.82);
+  backdrop-filter: blur(12px);
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+
+.header-inner {
+  min-height: 60px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 20px;
+}
+
+.logo { display: flex; align-items: center; gap: 10px; }
+
+.pulse-dot {
+  width: 10px; height: 10px; border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 12px var(--cyan);
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.82); }
+}
+
+.logo-text {
+  font-family: var(--mono);
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+.logo-text span { color: var(--cyan); }
+
+.badge-ver {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  color: var(--cyan);
+  background: rgba(0, 240, 255, 0.08);
+}
+
+.header-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--mono);
+  font-size: 0.74rem;
+}
+.proto-tag {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-soft);
+  color: var(--muted);
+  background: var(--panel);
+}
+.status-live {
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: var(--green);
+  font-weight: 700;
+}
+
+/* Main HUD */
+.main-hud {
+  padding: 22px 20px 60px;
+  display: grid;
+  gap: 18px;
+}
+
+/* 3-Node Route Topology Banner */
+.route-banner {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 16px 20px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  align-items: center;
+  gap: 14px;
+  backdrop-filter: blur(12px);
+}
+
+.route-node {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.node-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.node-icon.cyan { background: rgba(0, 240, 255, 0.12); color: var(--cyan); border: 1px solid rgba(0, 240, 255, 0.3); }
+.node-icon.blue { background: rgba(59, 130, 246, 0.14); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.35); }
+.node-icon.violet { background: rgba(168, 85, 247, 0.14); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.35); }
+
+.node-info { min-width: 0; }
+.node-label {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  color: var(--muted);
+  letter-spacing: 0.06em;
+}
+.node-primary {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: 1px 0;
+}
+.node-secondary {
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  color: var(--cyan);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.route-arrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+.route-line {
+  width: 22px;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(0, 240, 255, 0.15), rgba(0, 240, 255, 0.7));
+}
+.route-tag {
+  font-family: var(--mono);
+  font-size: 0.64rem;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border-soft);
+  color: var(--muted);
+}
+
+/* Metrics Row */
+.metrics-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
+
+.metric-card {
+  background: var(--panel);
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+  padding: 15px 18px;
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+.metric-card::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(59, 130, 246, 0.6), transparent);
+}
+.metric-card.accent-cyan::before {
+  background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+}
+.metric-card.accent-violet::before {
+  background: linear-gradient(90deg, transparent, var(--violet), transparent);
+}
+.metric-card.active {
+  border-color: var(--cyan);
+  box-shadow: 0 0 24px rgba(0, 240, 255, 0.14);
+}
+
+.metric-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.76rem;
+  color: var(--muted);
+  font-family: var(--mono);
+}
+.metric-val {
+  font-family: var(--mono);
+  font-size: 2rem;
+  font-weight: 800;
+  margin: 5px 0 2px;
+  color: #fff;
+}
+.metric-sub {
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+/* Core Panel */
+.core-panel {
+  display: grid;
+  grid-template-columns: 370px 1fr;
+  gap: 18px;
+  align-items: stretch;
+}
+
+.gauge-box {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+}
+
+.gauge-svg {
+  width: 100%;
+  max-width: 310px;
+  height: auto;
+  overflow: visible;
+}
+
+.gauge-center {
+  position: absolute;
+  top: 112px;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
+}
+
+.phase-tag {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  color: var(--cyan);
+  margin-bottom: 4px;
+}
+
+.live-speed {
+  font-family: var(--mono);
+  font-size: 3rem;
+  font-weight: 800;
+  line-height: 1;
+  color: #fff;
+  text-shadow: 0 0 20px rgba(0, 240, 255, 0.35);
+}
+
+.live-unit {
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.live-mbs {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  color: var(--green);
+  margin-top: 4px;
+}
+
+.start-btn {
+  margin-top: 10px;
+  width: 190px;
+  height: 48px;
+  border-radius: 999px;
+  border: 1px solid var(--cyan);
+  background: linear-gradient(135deg, rgba(0, 240, 255, 0.16), rgba(59, 130, 246, 0.24));
+  color: #fff;
+  font-family: var(--mono);
+  font-size: 0.96rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 0 22px rgba(0, 240, 255, 0.22);
+}
+.start-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 0 34px rgba(0, 240, 255, 0.45);
+  background: linear-gradient(135deg, rgba(0, 240, 255, 0.28), rgba(59, 130, 246, 0.4));
+}
+.start-btn:disabled { opacity: 0.65; cursor: not-allowed; }
+
+/* Right Telemetry Side */
+.telemetry-side { display: grid; gap: 16px; }
+
+.panel-card {
+  background: var(--panel);
+  border: 1px solid var(--border-soft);
+  border-radius: 16px;
+  padding: 16px 20px;
+  backdrop-filter: blur(10px);
+}
+
+.panel-title {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+
+.status-chip {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(0, 240, 255, 0.1);
+  border: 1px solid var(--border);
+  color: var(--cyan);
+  font-size: 0.68rem;
+}
+
+/* 12-Sample Ping Bar Visualizer */
+.ping-bars {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 8px;
+  align-items: end;
+  height: 92px;
+  padding: 8px 10px 4px;
+  border-radius: 10px;
+  background: rgba(4, 7, 15, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.ping-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%;
+  gap: 4px;
+}
+
+.ping-val-tiny {
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  color: var(--cyan);
+  min-height: 12px;
+}
+
+.ping-bar-track {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.ping-bar-fill {
+  width: 100%;
+  height: 0%;
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(180deg, var(--cyan), var(--blue));
+  transition: height 0.25s ease;
+}
+
+.ping-bar-fill.high { background: linear-gradient(180deg, var(--amber), #ef4444); }
+.ping-bar-fill.good { background: linear-gradient(180deg, var(--green), var(--cyan)); }
+
+.ping-idx {
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  color: var(--muted);
+}
+
+.ping-stats-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+.ping-stats-bar strong { color: #fff; }
+
+/* Wave Canvas */
+.wave-legend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.72rem;
+}
+.leg-down { color: var(--cyan); }
+.leg-up { color: var(--violet); }
+
+#waveCanvas {
+  width: 100%;
+  height: 145px;
+  display: block;
+  border-radius: 10px;
+  background: rgba(4, 7, 15, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.progress-bar-wrap {
+  margin-top: 10px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+.progress-bar-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--blue), var(--cyan), var(--violet));
+  transition: width 0.15s linear;
+}
+
+.diag-footer {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+
+.grade-badge {
+  font-family: var(--mono);
+  font-weight: 700;
+  color: var(--green);
+}
+
+/* History Table */
+.clear-btn {
+  background: none;
+  border: 1px solid var(--border-soft);
+  color: var(--muted);
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+.clear-btn:hover { color: #fff; border-color: var(--cyan); }
+
+.history-table-wrap { overflow-x: auto; }
+.history-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--mono);
+  font-size: 0.8rem;
+}
+.history-table th, .history-table td {
+  text-align: left;
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--border-soft);
+  white-space: nowrap;
+}
+.history-table th { color: var(--muted); font-weight: 500; font-size: 0.74rem; }
+.empty-row { text-align: center !important; color: var(--muted); padding: 22px !important; }
+
+@media (max-width: 960px) {
+  .route-banner { grid-template-columns: 1fr; }
+  .route-arrow { display: none; }
+  .metrics-row { grid-template-columns: repeat(2, 1fr); }
+  .core-panel { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  .metric-val { font-size: 1.6rem; }
+  .live-speed { font-size: 2.5rem; }
+  .ping-bars { gap: 4px; }
+}
+
+</style>
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="bg-glow"></div>
+
+  <header class="hud-header">
+    <div class="container header-inner">
+      <div class="logo">
+        <span class="pulse-dot"></span>
+        <span class="logo-text">HYPER<span>SPEED</span></span>
+        <span class="badge-ver">TELEMETRY v3.1</span>
+      </div>
+      <div class="header-status">
+        <span class="proto-tag" id="protoTag">HTTPS / TLS</span>
+        <span class="status-live" id="globalStatus">READY</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-hud">
+    <!-- Network Route Topology Banner: Client -> Edge -> Target Server -->
+    <section class="route-banner">
+      <div class="route-node">
+        <div class="node-icon cyan">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>
+          </svg>
+        </div>
+        <div class="node-info">
+          <div class="node-label">客户端代理/本机网络 (CLIENT)</div>
+          <div class="node-primary" id="clientIsp">正在识别运营商...</div>
+          <div class="node-secondary" id="clientIpDetail">IPv4 探测中...</div>
+        </div>
+      </div>
+
+      <div class="route-arrow">
+        <span class="route-line"></span>
+        <span class="route-tag" id="edgeHopRtt">EDGE</span>
+        <span class="route-line"></span>
+      </div>
+
+      <div class="route-node">
+        <div class="node-icon blue">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+          </svg>
+        </div>
+        <div class="node-info">
+          <div class="node-label">接入边缘节点 (CLOUDFLARE)</div>
+          <div class="node-primary" id="edgeLocation">探测中...</div>
+          <div class="node-secondary" id="edgeMeta">Anycast 接入网关</div>
+        </div>
+      </div>
+
+      <div class="route-arrow">
+        <span class="route-line"></span>
+        <span class="route-tag" id="vpsHopRtt">VPS</span>
+        <span class="route-line"></span>
+      </div>
+
+      <div class="route-node">
+        <div class="node-icon violet">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/>
+            <line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/>
+          </svg>
+        </div>
+        <div class="node-info">
+          <div class="node-label">测速目标服务器 (SERVER)</div>
+          <div class="node-primary" id="serverName">Hetzner VPS · alloc-ea32c5</div>
+          <div class="node-secondary" id="serverLocation">Helsinki, Finland (46.62.186.136)</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Top 4 Telemetry Cards -->
+    <section class="metrics-row">
+      <div class="metric-card" id="cardPing">
+        <div class="metric-head">
+          <span>PING 延迟</span>
+          <span class="unit">ms</span>
+        </div>
+        <div class="metric-val" id="valPing">--</div>
+        <div class="metric-sub" id="subPing">12次采样均值</div>
+      </div>
+
+      <div class="metric-card" id="cardJitter">
+        <div class="metric-head">
+          <span>JITTER 抖动</span>
+          <span class="unit">ms</span>
+        </div>
+        <div class="metric-val" id="valJitter">--</div>
+        <div class="metric-sub" id="subJitter">网络稳定性</div>
+      </div>
+
+      <div class="metric-card accent-cyan" id="cardDown">
+        <div class="metric-head">
+          <span>DOWNLOAD 下载</span>
+          <span class="unit">Mbps</span>
+        </div>
+        <div class="metric-val" id="valDown">--</div>
+        <div class="metric-sub" id="subDown">0.00 MB/s</div>
+      </div>
+
+      <div class="metric-card accent-violet" id="cardUp">
+        <div class="metric-head">
+          <span>UPLOAD 上传</span>
+          <span class="unit">Mbps</span>
+        </div>
+        <div class="metric-val" id="valUp">--</div>
+        <div class="metric-sub" id="subUp">0.00 MB/s</div>
+      </div>
+    </section>
+
+    <!-- Center Gauge + Live Waveform & 12-Sample Ping Scope -->
+    <section class="core-panel">
+      <div class="gauge-box">
+        <svg class="gauge-svg" viewBox="0 0 320 260" overflow="visible">
+          <defs>
+            <linearGradient id="gaugeGrad" gradientUnits="userSpaceOnUse" x1="52" y1="210" x2="268" y2="70">
+              <stop offset="0%" stop-color="#3b82f6" />
+              <stop offset="50%" stop-color="#00f0ff" />
+              <stop offset="100%" stop-color="#10b981" />
+            </linearGradient>
+            <linearGradient id="uploadGrad" gradientUnits="userSpaceOnUse" x1="52" y1="210" x2="268" y2="70">
+              <stop offset="0%" stop-color="#6366f1" />
+              <stop offset="55%" stop-color="#a855f7" />
+              <stop offset="100%" stop-color="#ec4899" />
+            </linearGradient>
+            <filter id="neonGlow" filterUnits="userSpaceOnUse" x="0" y="0" width="320" height="260">
+              <feGaussianBlur stdDeviation="4.5" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+
+          <circle cx="160" cy="150" r="126" fill="none" stroke="rgba(0,240,255,0.10)" stroke-width="1" stroke-dasharray="4 6" />
+          <circle cx="160" cy="150" r="90" fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="1" />
+          <path id="gaugeTrack" d="" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="16" stroke-linecap="round" />
+          <path id="gaugeArc" d="" fill="none" stroke="url(#gaugeGrad)" stroke-width="16" stroke-linecap="round" filter="url(#neonGlow)" />
+          <g id="gaugeTicks"></g>
+        </svg>
+
+        <div class="gauge-center">
+          <div class="phase-tag" id="phaseTag">SYSTEM READY</div>
+          <div class="live-speed" id="liveSpeed">0.0</div>
+          <div class="live-unit">Mbps</div>
+          <div class="live-mbs" id="liveMbs">0.00 MB/s</div>
+        </div>
+
+        <button class="start-btn" id="startBtn">
+          <span id="startBtnText">启动测速</span>
+        </button>
+      </div>
+
+      <!-- Right Side: 12-Sample Ping Visualizer + Dual Bandwidth Waveform -->
+      <div class="telemetry-side">
+        <div class="panel-card">
+          <div class="panel-title">
+            <span>12× 连续往返采样示波器 (VPS RTT PROBE)</span>
+            <span class="status-chip" id="pingCounter">0 / 12 SAMPLES</span>
+          </div>
+          <div class="ping-bars" id="pingBars"></div>
+          <div class="ping-stats-bar">
+            <span>最低: <strong id="diagMinPing">-- ms</strong></span>
+            <span>平均: <strong id="diagAvgPing">-- ms</strong></span>
+            <span>最高: <strong id="diagMaxPing">-- ms</strong></span>
+            <span>就近边缘: <strong id="diagEdgePing">-- ms</strong></span>
+            <span>丢包: <strong id="diagLoss">0%</strong></span>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-title">
+            <span>REAL-TIME BANDWIDTH WAVEFORM</span>
+            <div class="wave-legend">
+              <span class="leg-down">● 下载</span>
+              <span class="leg-up">● 上传</span>
+              <span class="status-chip" id="waveStatus">STANDBY</span>
+            </div>
+          </div>
+          <canvas id="waveCanvas" width="560" height="145"></canvas>
+          <div class="progress-bar-wrap">
+            <div class="progress-bar-fill" id="progressFill"></div>
+          </div>
+          <div class="diag-footer">
+            <span>综合评级：<strong id="gradeBadge" class="grade-badge">--</strong></span>
+            <span id="diagQuality" style="color:var(--muted);">点击「启动测速」开始全链路检测</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- History Log -->
+    <section class="panel-card history-panel">
+      <div class="panel-title">
+        <span>TELEMETRY HISTORY LOG</span>
+        <button class="clear-btn" id="clearHistoryBtn">清空记录</button>
+      </div>
+      <div class="history-table-wrap">
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th>时间</th>
+              <th>客户端 IPv4</th>
+              <th>边缘 / 节点</th>
+              <th>VPS延迟 (ms)</th>
+              <th>抖动 (ms)</th>
+              <th>下载 (Mbps)</th>
+              <th>上传 (Mbps)</th>
+              <th>评价</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody">
+            <tr><td colspan="8" class="empty-row">暂无测速记录，点击「启动测速」开始检测</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+const SCALE_STEPS = [0, 5, 10, 25, 50, 100, 250, 500, 1000];
+const START_ANGLE = -210;
+const END_ANGLE = 30;
+const CX = 160;
+const CY = 150;
+const R = 108;
+
+let isRunning = false;
+let downWave = [];
+let upWave = [];
+let netInfo = {
+  clientIpv4: '',
+  clientConnIp: 'Detecting...',
+  clientIsp: 'Unknown ISP',
+  edgeLocation: 'Detecting...',
+  edgeCode: '--',
+  edgeRtt: null,
+  serverName: 'Hetzner VPS · alloc-ea32c5',
+  serverLocation: 'Helsinki, Finland'
+};
+
+function polarToCartesian(cx, cy, r, angleDeg) {
+  const rad = (angleDeg * Math.PI) / 180;
+  return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+}
+
+function describeArc(cx, cy, r, startAngle, endAngle) {
+  const start = polarToCartesian(cx, cy, r, startAngle);
+  const end = polarToCartesian(cx, cy, r, endAngle);
+  const largeArc = endAngle - startAngle <= 180 ? '0' : '1';
+  return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
+}
+
+function speedToRatio(mbps) {
+  if (mbps <= 0) return 0;
+  if (mbps >= 1000) return 1;
+  for (let i = 0; i < SCALE_STEPS.length - 1; i++) {
+    const a = SCALE_STEPS[i];
+    const b = SCALE_STEPS[i + 1];
+    if (mbps >= a && mbps <= b) {
+      return (i + (mbps - a) / (b - a)) / (SCALE_STEPS.length - 1);
+    }
+  }
+  return 1;
+}
+
+function initGauge() {
+  document.getElementById('gaugeTrack').setAttribute('d', describeArc(CX, CY, R, START_ANGLE, END_ANGLE));
+  const ticksG = document.getElementById('gaugeTicks');
+  let html = '';
+  SCALE_STEPS.forEach((val, idx) => {
+    const ratio = idx / (SCALE_STEPS.length - 1);
+    const angle = START_ANGLE + ratio * (END_ANGLE - START_ANGLE);
+    const p1 = polarToCartesian(CX, CY, R - 13, angle);
+    const p2 = polarToCartesian(CX, CY, R - 18, angle);
+    const pt = polarToCartesian(CX, CY, R - 30, angle);
+    html += `<line x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}" stroke="rgba(255,255,255,0.38)" stroke-width="1.5" />`;
+    html += `<text x="${pt.x.toFixed(1)}" y="${(pt.y + 3).toFixed(1)}" text-anchor="middle" fill="rgba(148,163,184,0.88)" font-size="9" font-family="monospace">${val}</text>`;
+  });
+  ticksG.innerHTML = html;
+  setGaugeSpeed(0, 'download');
+}
+
+function setGaugeSpeed(mbps, mode = 'download') {
+  const ratio = speedToRatio(mbps);
+  const angle = START_ANGLE + ratio * (END_ANGLE - START_ANGLE);
+  const arc = document.getElementById('gaugeArc');
+  if (ratio <= 0.002) {
+    arc.setAttribute('d', '');
+  } else {
+    arc.setAttribute('d', describeArc(CX, CY, R, START_ANGLE, angle));
+  }
+  arc.setAttribute('stroke', mode === 'upload' ? 'url(#uploadGrad)' : 'url(#gaugeGrad)');
+  document.getElementById('liveSpeed').textContent = mbps.toFixed(1);
+  document.getElementById('liveMbs').textContent = `${(mbps / 8).toFixed(2)} MB/s`;
+}
+
+function initPingBars() {
+  const container = document.getElementById('pingBars');
+  let html = '';
+  for (let i = 0; i < 12; i++) {
+    html += `
+      <div class="ping-col">
+        <span class="ping-val-tiny" id="pVal${i}"></span>
+        <div class="ping-bar-track">
+          <div class="ping-bar-fill" id="pBar${i}"></div>
+        </div>
+        <span class="ping-idx">#${i + 1}</span>
+      </div>`;
+  }
+  container.innerHTML = html;
+}
+
+function renderPingBars(samples) {
+  const maxVal = Math.max(80, ...samples) * 1.12;
+  const avg = samples.reduce((a, b) => a + b, 0) / Math.max(1, samples.length);
+  samples.forEach((rtt, idx) => {
+    const bar = document.getElementById(`pBar${idx}`);
+    const lbl = document.getElementById(`pVal${idx}`);
+    if (!bar || !lbl) return;
+    const pct = Math.max(10, Math.min(100, (rtt / maxVal) * 100));
+    bar.style.height = `${pct}%`;
+    bar.className = 'ping-bar-fill ' + (rtt > avg * 1.25 ? 'high' : rtt < 120 ? 'good' : '');
+    lbl.textContent = Math.round(rtt);
+  });
+}
+
+function drawWave() {
+  const canvas = document.getElementById('waveCanvas');
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+  ctx.lineWidth = 1;
+  for (let y = 26; y < h; y += 30) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y);
+    ctx.stroke();
+  }
+
+  const allVals = [...downWave, ...upWave];
+  if (allVals.length < 2) return;
+  const maxVal = Math.max(15, ...allVals) * 1.2;
+
+  function drawSeries(series, strokeColor, fillTop) {
+    if (series.length < 2) return;
+    const stepX = w / Math.max(1, series.length - 1);
+    ctx.beginPath();
+    series.forEach((val, idx) => {
+      const x = idx * stepX;
+      const y = h - 12 - (val / maxVal) * (h - 24);
+      if (idx === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = 2.4;
+    ctx.shadowColor = strokeColor;
+    ctx.shadowBlur = 8;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    ctx.lineTo((series.length - 1) * stepX, h);
+    ctx.lineTo(0, h);
+    ctx.closePath();
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, fillTop);
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = grad;
+    ctx.fill();
+  }
+
+  drawSeries(downWave, '#00f0ff', 'rgba(0, 240, 255, 0.22)');
+  drawSeries(upWave, '#a855f7', 'rgba(168, 85, 247, 0.24)');
+
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.75)';
+  ctx.font = '11px monospace';
+  ctx.fillText(`MAX ${maxVal.toFixed(0)} Mbps`, 8, 15);
+}
+
+function setActiveCard(id) {
+  ['cardPing', 'cardJitter', 'cardDown', 'cardUp'].forEach(c => {
+    document.getElementById(c).classList.toggle('active', c === id);
+  });
+}
+
+// Measure direct RTT to nearest Cloudflare Edge POP (no-cors) so user can compare Edge vs Finland VPS RTT
+async function measureEdgePing() {
+  try {
+    await fetch('https://www.cloudflare.com/cdn-cgi/trace?w=' + Date.now(), { mode: 'no-cors', cache: 'no-store' });
+    const rtts = [];
+    for (let i = 0; i < 4; i++) {
+      const t0 = performance.now();
+      await fetch('https://www.cloudflare.com/cdn-cgi/trace?p=' + i + '&t=' + Date.now(), { mode: 'no-cors', cache: 'no-store' });
+      rtts.push(performance.now() - t0);
+    }
+    rtts.sort((a, b) => a - b);
+    const minEdge = rtts[0];
+    netInfo.edgeRtt = minEdge;
+    document.getElementById('diagEdgePing').textContent = `${minEdge.toFixed(0)} ms`;
+    document.getElementById('edgeHopRtt').textContent = `~${minEdge.toFixed(0)}ms`;
+    document.getElementById('edgeMeta').textContent = `Cloudflare POP · 就近边缘延迟 ${minEdge.toFixed(0)} ms`;
+    return minEdge;
+  } catch {
+    return null;
+  }
+}
+
+async function runPingTest() {
+  document.getElementById('phaseTag').textContent = '12× RTT PROBE';
+  document.getElementById('waveStatus').textContent = 'PINGING';
+  document.getElementById('globalStatus').textContent = 'TESTING PING';
+  setActiveCard('cardPing');
+  initPingBars();
+
+  // Measure nearest Edge RTT in parallel before/during ping
+  const edgePromise = measureEdgePing();
+
+  const samples = [];
+  let failed = 0;
+
+  await fetch('api/ping?w=' + Date.now()).catch(() => {});
+
+  for (let i = 0; i < 12; i++) {
+    const t0 = performance.now();
+    try {
+      const res = await fetch('api/ping?s=' + i + '&t=' + Date.now());
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const rtt = performance.now() - t0;
+      samples.push(rtt);
+      renderPingBars(samples);
+      document.getElementById('valPing').textContent = rtt.toFixed(1);
+      document.getElementById('pingCounter').textContent = `${i + 1} / 12 SAMPLES`;
+    } catch {
+      failed++;
+    }
+    document.getElementById('progressFill').style.width = `${((i + 1) / 12) * 16}%`;
+  }
+
+  const edgeRtt = await edgePromise;
+  if (samples.length === 0) throw new Error('Ping 失败');
+
+  const avgPing = samples.reduce((a, b) => a + b, 0) / samples.length;
+  const minPing = Math.min(...samples);
+  const maxPing = Math.max(...samples);
+  let jitterSum = 0;
+  for (let i = 1; i < samples.length; i++) {
+    jitterSum += Math.abs(samples[i] - samples[i - 1]);
+  }
+  const jitter = jitterSum / Math.max(1, samples.length - 1);
+  const lossPct = ((failed / 12) * 100).toFixed(0);
+
+  document.getElementById('valPing').textContent = avgPing.toFixed(1);
+  document.getElementById('subPing').textContent = edgeRtt
+    ? `最低 ${minPing.toFixed(0)}ms · 边缘 ${edgeRtt.toFixed(0)}ms`
+    : `最低 ${minPing.toFixed(1)} ms`;
+  document.getElementById('valJitter').textContent = jitter.toFixed(1);
+  document.getElementById('subJitter').textContent = jitter < 15 ? '链路稳定' : jitter < 40 ? '轻微波动' : '波动较大';
+  document.getElementById('diagMinPing').textContent = `${minPing.toFixed(1)} ms`;
+  document.getElementById('diagAvgPing').textContent = `${avgPing.toFixed(1)} ms`;
+  document.getElementById('diagMaxPing').textContent = `${maxPing.toFixed(1)} ms`;
+  document.getElementById('diagLoss').textContent = `${lossPct}%`;
+
+  if (edgeRtt && avgPing > edgeRtt) {
+    document.getElementById('vpsHopRtt').textContent = `+${Math.round(avgPing - edgeRtt)}ms`;
+  }
+
+  return { avgPing, minPing, jitter };
+}
+
+async function runDownloadTest() {
+  document.getElementById('phaseTag').textContent = 'DOWNLOAD STREAM';
+  document.getElementById('waveStatus').textContent = 'DOWNLOADING';
+  document.getElementById('globalStatus').textContent = 'TESTING DOWNLOAD';
+  setActiveCard('cardDown');
+  downWave = [];
+  upWave = [];
+
+  const DURATION_MS = 8500;
+  const WARMUP_MS = 1200;
+  const STREAMS = 4;
+  const controllers = [];
+  const events = [];
+  let steadyBytes = 0;
+  let totalBytes = 0;
+  const tStart = performance.now();
+
+  const sampler = setInterval(() => {
+    const now = performance.now();
+    const winStart = now - 1600;
+    let winBytes = 0;
+    for (let i = events.length - 1; i >= 0; i--) {
+      if (events[i].ts < winStart) break;
+      winBytes += events[i].bytes;
+    }
+    const winSec = Math.min(1.6, Math.max(0.25, (now - tStart) / 1000));
+    const liveMbps = (winBytes * 8) / (winSec * 1e6);
+
+    setGaugeSpeed(liveMbps, 'download');
+    downWave.push(liveMbps);
+    if (downWave.length > 55) downWave.shift();
+    drawWave();
+
+    document.getElementById('valDown').textContent = liveMbps.toFixed(1);
+    document.getElementById('subDown').textContent = `${(liveMbps / 8).toFixed(2)} MB/s`;
+    const pct = 16 + Math.min(1, (now - tStart) / DURATION_MS) * 42;
+    document.getElementById('progressFill').style.width = `${pct}%`;
+  }, 150);
+
+  async function streamWorker(idx) {
+    while (performance.now() - tStart < DURATION_MS) {
+      const ctrl = new AbortController();
+      controllers.push(ctrl);
+      try {
+        const res = await fetch(`api/download?mb=8&s=${idx}&t=${Date.now()}`, { signal: ctrl.signal });
+        if (!res.ok) break;
+        const reader = res.body.getReader();
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          const now = performance.now();
+          totalBytes += value.byteLength;
+          if (now - tStart >= WARMUP_MS) steadyBytes += value.byteLength;
+          events.push({ ts: now, bytes: value.byteLength });
+          if (now - tStart >= DURATION_MS) {
+            ctrl.abort();
+            break;
+          }
+        }
+      } catch {
+        break;
+      }
+    }
+  }
+
+  setTimeout(() => controllers.forEach(c => c.abort()), DURATION_MS + 150);
+  await Promise.all(Array.from({ length: STREAMS }, (_, i) => streamWorker(i)));
+  clearInterval(sampler);
+
+  const elapsedSec = Math.max(0.5, (performance.now() - tStart) / 1000);
+  const steadySec = Math.max(0.5, elapsedSec - WARMUP_MS / 1000);
+  const finalMbps = steadyBytes > 0
+    ? (steadyBytes * 8) / (steadySec * 1e6)
+    : (totalBytes * 8) / (elapsedSec * 1e6);
+
+  document.getElementById('valDown').textContent = finalMbps.toFixed(1);
+  document.getElementById('subDown').textContent = `${(finalMbps / 8).toFixed(2)} MB/s`;
+  setGaugeSpeed(finalMbps, 'download');
+  return finalMbps;
+}
+
+// High-BDP 8-stream staggered upload with steady-state server-verified byte counting
+async function runUploadTest(downMbpsHint = 12) {
+  document.getElementById('phaseTag').textContent = 'UPLOAD STREAM';
+  document.getElementById('waveStatus').textContent = 'UPLOADING';
+  document.getElementById('globalStatus').textContent = 'TESTING UPLOAD';
+  setActiveCard('cardUp');
+  upWave = [];
+
+  // Choose chunk size based on link capacity so 8 concurrent streams saturate high-RTT pipe
+  const STREAMS = 8;
+  const chunkBytes = downMbpsHint >= 60 ? 1024 * 1024 : 512 * 1024;
+  const DURATION_MS = 10000;
+
+  // Build incompressible payload
+  const payload = new Uint8Array(chunkBytes);
+  for (let i = 0; i < chunkBytes; i += 32) {
+    payload[i] = (i * 31 + 17) & 0xff;
+    if (i + 1 < chunkBytes) payload[i + 1] = (i * 73 + 5) & 0xff;
+  }
+
+  let stopLaunching = false;
+  let totalConfirmedBytes = 0;
+  let firstConfirmTs = 0;
+  let firstChunkBytes = 0;
+  let lastConfirmTs = 0;
+  let completedCount = 0;
+  const completedEvents = []; // { ts, bytes }
+  const controllers = [];
+  const tStart = performance.now();
+
+  const sampler = setInterval(() => {
+    const now = performance.now();
+    const winStart = now - 2600;
+    let winBytes = 0;
+    let earliestInWin = now;
+    for (let i = completedEvents.length - 1; i >= 0; i--) {
+      if (completedEvents[i].ts < winStart) break;
+      winBytes += completedEvents[i].bytes;
+      earliestInWin = completedEvents[i].ts;
+    }
+
+    let liveMbps = 0;
+    if (completedCount >= 3 && firstConfirmTs > 0 && lastConfirmTs > firstConfirmTs + 300) {
+      // Rolling window steady-state rate
+      const span = Math.max(0.8, Math.min(2.6, (now - firstConfirmTs) / 1000));
+      liveMbps = winBytes > 0
+        ? (winBytes * 8) / (span * 1e6)
+        : ((totalConfirmedBytes - firstChunkBytes) * 8) / (((lastConfirmTs - firstConfirmTs) / 1000) * 1e6);
+    } else if (totalConfirmedBytes > 0) {
+      liveMbps = (totalConfirmedBytes * 8) / (Math.max(0.4, (now - tStart) / 1000) * 1e6);
+    }
+
+    if (liveMbps > 0) {
+      setGaugeSpeed(liveMbps, 'upload');
+      upWave.push(liveMbps);
+      if (upWave.length > 55) upWave.shift();
+      drawWave();
+      document.getElementById('valUp').textContent = liveMbps.toFixed(1);
+      document.getElementById('subUp').textContent = `${(liveMbps / 8).toFixed(2)} MB/s`;
+    }
+
+    const pct = 58 + Math.min(1, (now - tStart) / DURATION_MS) * 42;
+    document.getElementById('progressFill').style.width = `${pct}%`;
+  }, 180);
+
+  async function uploadWorker(slot) {
+    // Stagger launch by 180ms per stream so server completions arrive smoothly across the window
+    if (slot > 0) {
+      await new Promise(r => setTimeout(r, slot * 180));
+    }
+    let seq = 0;
+    while (!stopLaunching && performance.now() - tStart < DURATION_MS) {
+      const ctrl = new AbortController();
+      controllers.push(ctrl);
+      try {
+        const res = await fetch(`api/upload?s=${slot}&n=${seq++}&t=${Date.now()}`, {
+          method: 'POST',
+          body: payload,
+          headers: { 'Content-Type': 'application/octet-stream' },
+          signal: ctrl.signal
+        });
+        if (!res.ok) break;
+        const data = await res.json();
+        const bytes = Number(data.received) || chunkBytes;
+        const now = performance.now();
+        completedCount++;
+        if (completedCount === 1) {
+          firstConfirmTs = now;
+          firstChunkBytes = bytes;
+        }
+        lastConfirmTs = now;
+        totalConfirmedBytes += bytes;
+        completedEvents.push({ ts: now, bytes });
+      } catch {
+        break;
+      }
+    }
+  }
+
+  setTimeout(() => { stopLaunching = true; }, DURATION_MS);
+  setTimeout(() => { controllers.forEach(c => c.abort()); }, DURATION_MS + 1800);
+
+  await Promise.all(Array.from({ length: STREAMS }, (_, i) => uploadWorker(i)));
+  clearInterval(sampler);
+
+  // Steady-state throughput (eliminates initial empty-pipe RTT fill delay)
+  let finalMbps = 0;
+  if (completedCount >= 4 && lastConfirmTs - firstConfirmTs >= 1000) {
+    const steadyBytes = totalConfirmedBytes - firstChunkBytes;
+    const steadySec = (lastConfirmTs - firstConfirmTs) / 1000;
+    finalMbps = (steadyBytes * 8) / (steadySec * 1e6);
+  } else {
+    const totalSec = Math.max(0.5, ((lastConfirmTs || performance.now()) - tStart) / 1000);
+    finalMbps = (totalConfirmedBytes * 8) / (totalSec * 1e6);
+  }
+
+  document.getElementById('valUp').textContent = finalMbps.toFixed(1);
+  document.getElementById('subUp').textContent = `${(finalMbps / 8).toFixed(2)} MB/s`;
+  setGaugeSpeed(finalMbps, 'upload');
+  if (upWave.length < 2 && finalMbps > 0) {
+    upWave.push(finalMbps, finalMbps);
+    drawWave();
+  }
+  return finalMbps;
+}
+
+function getQualityRating(ping, down, up) {
+  if (down >= 100 && ping < 80) return { grade: 'S+ 极速', text: '4K/8K 流媒体 & 低延迟电竞' };
+  if (down >= 50 && ping < 180) return { grade: 'A 优秀', text: '高清视频会议 & 流畅云端办公' };
+  if (down >= 10 && up >= 5) return { grade: 'B 良好', text: '跨洲稳定连接 · 流畅 1080P / 办公' };
+  return { grade: 'C 一般', text: '基础网络连通（跨洲链路延迟较高）' };
+}
+
+function saveHistory(entry) {
+  const list = JSON.parse(localStorage.getItem('hyperspeed_v31_history') || '[]');
+  list.unshift(entry);
+  localStorage.setItem('hyperspeed_v31_history', JSON.stringify(list.slice(0, 15)));
+  renderHistory();
+}
+
+function renderHistory() {
+  const list = JSON.parse(localStorage.getItem('hyperspeed_v31_history') || '[]');
+  const tbody = document.getElementById('historyBody');
+  if (list.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="8" class="empty-row">暂无测速记录，点击「启动测速」开始检测</td></tr>';
+    return;
+  }
+  tbody.innerHTML = list.map(item => `
+    <tr>
+      <td>${item.time}</td>
+      <td>${item.ip}</td>
+      <td>${item.edge}</td>
+      <td>${item.ping}</td>
+      <td>${item.jitter}</td>
+      <td style="color:#00f0ff;font-weight:700;">${item.down}</td>
+      <td style="color:#a855f7;font-weight:700;">${item.up}</td>
+      <td style="color:#10b981;">${item.grade}</td>
+    </tr>
+  `).join('');
+}
+
+async function detectNetworkInfo() {
+  // 1. Fetch server & Cloudflare edge info
+  try {
+    const res = await fetch('api/info?t=' + Date.now());
+    const info = await res.json();
+    netInfo.clientConnIp = info.clientIp || 'Unknown';
+    netInfo.edgeLocation = info.edgeLocation || 'Direct';
+    netInfo.edgeCode = info.edgeCode || '--';
+    netInfo.serverName = info.serverName || 'Hetzner VPS · alloc-ea32c5';
+    netInfo.serverLocation = info.serverLocation || 'Helsinki, Finland';
+
+    document.getElementById('protoTag').textContent = `${info.protocol || 'HTTPS'} / TLS`;
+    document.getElementById('edgeLocation').textContent = netInfo.edgeLocation;
+    document.getElementById('edgeMeta').textContent = `Cloudflare Edge POP · ${netInfo.edgeCode}`;
+    document.getElementById('serverName').textContent = netInfo.serverName;
+    document.getElementById('serverLocation').textContent = `${netInfo.serverLocation} (46.62.186.136)`;
+    document.getElementById('clientIpDetail').textContent = netInfo.clientConnIp;
+  } catch {
+    document.getElementById('clientIpDetail').textContent = '无法连接服务端';
+  }
+
+  // 2. Force IPv4-first GeoIP lookup (so dual-stack proxies show their real IPv4 like Speedtest!)
+  const ipv4Apis = [
+    async () => {
+      const r = await fetch('https://api-ipv4.ip.sb/geoip', { signal: AbortSignal.timeout(3500) });
+      const d = await r.json();
+      return { ip: d.ip, isp: d.isp || d.organization, loc: [d.city, d.country].filter(Boolean).join(', ') };
+    },
+    async () => {
+      const r4 = await fetch('https://api4.ipify.org?format=json', { signal: AbortSignal.timeout(3000) });
+      const { ip } = await r4.json();
+      if (!ip) throw new Error('no ipv4');
+      try {
+        const g = await (await fetch(`https://ipwho.is/${ip}`, { signal: AbortSignal.timeout(3000) })).json();
+        return { ip, isp: g.connection?.isp || g.connection?.org || '', loc: [g.city, g.country].filter(Boolean).join(', ') };
+      } catch {
+        return { ip, isp: '', loc: '' };
+      }
+    },
+    async () => {
+      const r = await fetch('https://ipwho.is/', { signal: AbortSignal.timeout(3500) });
+      const d = await r.json();
+      if (!d.success) throw new Error('fail');
+      return { ip: d.ip, isp: d.connection?.isp || d.connection?.org, loc: [d.city, d.country].filter(Boolean).join(', ') };
+    }
+  ];
+
+  for (const fn of ipv4Apis) {
+    try {
+      const g = await fn();
+      if (g && g.ip) {
+        netInfo.clientIpv4 = g.ip;
+        netInfo.clientIsp = g.isp || 'Unknown ISP';
+        document.getElementById('clientIsp').textContent = g.isp
+          ? `${g.isp}${g.loc ? ' · ' + g.loc : ''}`
+          : (g.loc || '公网客户端');
+
+        const isV6Conn = netInfo.clientConnIp && netInfo.clientConnIp.includes(':');
+        document.getElementById('clientIpDetail').textContent = isV6Conn
+          ? `IPv4: ${g.ip}  |  IPv6: ${netInfo.clientConnIp}`
+          : g.ip;
+        break;
+      }
+    } catch {
+      // try next IPv4 provider
+    }
+  }
+
+  // Also pre-measure nearest Cloudflare Edge RTT on page load
+  measureEdgePing();
+}
+
+async function startSpeedTest() {
+  if (isRunning) return;
+  isRunning = true;
+  const btn = document.getElementById('startBtn');
+  const btnText = document.getElementById('startBtnText');
+  btn.disabled = true;
+  btnText.textContent = '测速中...';
+  document.getElementById('progressFill').style.width = '0%';
+
+  try {
+    const { avgPing, jitter } = await runPingTest();
+    const downMbps = await runDownloadTest();
+    const upMbps = await runUploadTest(downMbps);
+
+    const rating = getQualityRating(avgPing, downMbps, upMbps);
+    document.getElementById('phaseTag').textContent = 'TEST COMPLETE';
+    document.getElementById('waveStatus').textContent = 'COMPLETED';
+    document.getElementById('globalStatus').textContent = 'COMPLETE';
+    document.getElementById('progressFill').style.width = '100%';
+    document.getElementById('gradeBadge').textContent = rating.grade;
+    document.getElementById('diagQuality').textContent = rating.text;
+    setActiveCard(null);
+    setGaugeSpeed(downMbps, 'download');
+
+    saveHistory({
+      time: new Date().toLocaleTimeString('zh-CN', { hour12: false }),
+      ip: netInfo.clientIpv4 || netInfo.clientConnIp,
+      edge: `${netInfo.edgeCode} → FI`,
+      ping: avgPing.toFixed(1),
+      jitter: jitter.toFixed(1),
+      down: downMbps.toFixed(1),
+      up: upMbps.toFixed(1),
+      grade: rating.grade
+    });
+  } catch (err) {
+    document.getElementById('phaseTag').textContent = 'ERROR';
+    document.getElementById('waveStatus').textContent = 'FAILED';
+    document.getElementById('globalStatus').textContent = 'ERROR';
+  } finally {
+    isRunning = false;
+    btn.disabled = false;
+    btnText.textContent = '重新测速';
+  }
+}
+
+async function init() {
+  initGauge();
+  initPingBars();
+  renderHistory();
+  drawWave();
+  detectNetworkInfo();
+
+  document.getElementById('startBtn').onclick = startSpeedTest;
+  document.getElementById('clearHistoryBtn').onclick = () => {
+    localStorage.removeItem('hyperspeed_v31_history');
+    renderHistory();
+  };
+}
+
+init();
+
+</script>
+</body>
+</html>

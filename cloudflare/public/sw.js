@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hyperspeed-pwa-v4.0';
+const CACHE_NAME = 'hyperspeed-pwa-v4.1';
 const APP_SHELL = [
   '/',
   '/manifest.json',

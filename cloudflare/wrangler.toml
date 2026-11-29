@@ -1,0 +1,8 @@
+name = "hyperspeed-telemetry"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+[[routes]]
+pattern = "speed.hk01.one"
+custom_domain = true

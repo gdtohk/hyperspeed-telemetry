@@ -1,0 +1,25 @@
+{
+  "name": "HyperSpeed 赛博网络测速",
+  "short_name": "HyperSpeed",
+  "description": "Cloudflare 全球边缘节点驱动的赛博科技风网络测速终端（12× 往返采样 / 实时双波形）",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#04070f",
+  "theme_color": "#04070f",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

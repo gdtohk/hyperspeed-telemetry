@@ -50,10 +50,22 @@ tar -czf - -C hyperspeed-telemetry . | ssh -p 2222 <USER>@ssh.environment.sh "mk
 ```
 然后在 `prepare.sh` 面板 **DNS** 中添加端口 **`3000`**（保持 `HTTPS` 开关关闭）即可通过公网访问。
 
-### 本地开发与重新打包
+### 本地开发与重新打包（Node.js VPS 版）
 修改 `public/index.src.html`、`public/styles.css` 或 `public/app.js` 后执行：
 ```bash
 npm run build
 npm start
 ```
 默认监听 `http://0.0.0.0:3000`（可通过环境变量 `PORT=8080 npm start` 修改端口）。
+
+## Cloudflare Workers + PWA 手机应用版（v4.0）
+
+位于 `cloudflare/` 目录，已绑定部署至 **`https://speed.hk01.one`**，支持 **iPhone (Safari)** 与 **Android (Chrome/Edge)** 一键安装为全屏独立 App（PWA）。
+
+```bash
+# 重新打包 Worker（将 HTML、manifest.json、sw.js 与 PNG 图标内联进 worker.js）
+node cloudflare/build-worker.js
+
+# 使用 Wrangler 部署
+cd cloudflare && npx wrangler deploy
+```

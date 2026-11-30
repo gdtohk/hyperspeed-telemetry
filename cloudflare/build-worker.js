@@ -150,36 +150,99 @@ async function queryPtrIpv4(ip) {
   return r.ok && r.answers.length ? r.answers[0].data.replace(/\\.$/, '') : '';
 }
 
+const DNSBL_ZONES = [
+  { id: 'spamcop', name: 'SpamCop', zone: 'bl.spamcop.net', category: 'spam' },
+  { id: 'barracuda', name: 'Barracuda', zone: 'b.barracudacentral.org', category: 'spam' },
+  { id: 'dronebl', name: 'DroneBL', zone: 'dnsbl.dronebl.org', category: 'proxy_or_bot' },
+  { id: 'psbl', name: 'PSBL', zone: 'psbl.surriel.com', category: 'spam' },
+  { id: 's5h', name: 'S5H RBL', zone: 'all.s5h.net', category: 'proxy' },
+  { id: 'blocklistde', name: 'Blocklist.de', zone: 'bl.blocklist.de', category: 'attack' }
+];
+
+const DRONEBL_CODES = {
+  '127.0.0.3': 'IRC 僵尸',
+  '127.0.0.5': '恶意节点',
+  '127.0.0.6': '垃圾邮件',
+  '127.0.0.7': 'DDoS 节点',
+  '127.0.0.8': 'SOCKS 代理',
+  '127.0.0.9': 'HTTP 代理',
+  '127.0.0.10': '代理链',
+  '127.0.0.13': '暴力破解',
+  '127.0.0.14': '开放代理',
+  '127.0.0.17': '自动攻击'
+};
+
+async function checkDnsblIpv4(ip) {
+  if (!isIpv4(ip)) return [];
+  const rev = ip.split('.').reverse().join('.');
+  return Promise.all(DNSBL_ZONES.map(async z => {
+    const r = await queryDoh(DOH_RESOLVERS[0], \`\${rev}.\${z.zone}\`, 'A');
+    const validHits = (r.answers || [])
+      .filter(a => a.type === 'A' && /^127\\./.test(a.data) && !/^127\\.255\\./.test(a.data))
+      .map(a => a.data);
+    const listed = validHits.length > 0;
+    const code = listed ? validHits[0] : '';
+    let detail = '未命中';
+    let severity = 'clean';
+    if (listed) {
+      if (z.id === 'dronebl') {
+        detail = DRONEBL_CODES[code] || \`命中 (\${code})\`;
+        severity = ['127.0.0.8', '127.0.0.9', '127.0.0.10', '127.0.0.14'].includes(code) ? 'proxy' : 'abuse';
+      } else if (z.category === 'proxy') {
+        detail = '代理/共享库';
+        severity = 'proxy';
+      } else {
+        detail = z.category === 'attack' ? '攻击/爆破库' : '垃圾邮件库';
+        severity = 'abuse';
+      }
+    }
+    return { id: z.id, name: z.name, zone: z.zone, listed, code, detail, severity };
+  }));
+}
+
 async function auditIpIntelligence(targetIp, resolvedFrom, cfFallback, env) {
   const pcKey = env && env.PROXYCHECK_KEY ? \`&key=\${encodeURIComponent(env.PROXYCHECK_KEY)}\` : '';
+  const abuseKey = env && env.ABUSEIPDB_KEY ? env.ABUSEIPDB_KEY : '';
 
-  const [ipApiRes, pcRes, ipWhoRes] = await Promise.all([
+  const [ipApiRes, pcRes, ipWhoRes, abuseRes, dnsblResults] = await Promise.all([
     fetch(\`http://ip-api.com/json/\${encodeURIComponent(targetIp)}?fields=status,message,continent,country,countryCode,regionName,city,zip,lat,lon,timezone,isp,org,as,asname,reverse,mobile,proxy,hosting,query\`, {
-      signal: AbortSignal.timeout(4200)
+      signal: AbortSignal.timeout(4000)
     }).then(r => r.ok ? r.json() : null).catch(() => null),
 
     fetch(\`https://proxycheck.io/v2/\${encodeURIComponent(targetIp)}?vpn=1&asn=1&risk=1\${pcKey}\`, {
-      signal: AbortSignal.timeout(4200)
+      signal: AbortSignal.timeout(3800)
     }).then(r => r.ok ? r.json() : null).catch(() => null),
 
     fetch(\`https://ipwho.is/\${encodeURIComponent(targetIp)}\`, {
-      signal: AbortSignal.timeout(4200)
-    }).then(r => r.ok ? r.json() : null).catch(() => null)
+      signal: AbortSignal.timeout(3800)
+    }).then(r => r.ok ? r.json() : null).catch(() => null),
+
+    abuseKey
+      ? fetch(\`https://api.abuseipdb.com/api/v2/check?ipAddress=\${encodeURIComponent(targetIp)}&maxAgeInDays=90\`, {
+          headers: { Key: abuseKey, Accept: 'application/json' },
+          signal: AbortSignal.timeout(3800)
+        }).then(r => r.ok ? r.json() : null).catch(() => null)
+      : Promise.resolve(null),
+
+    checkDnsblIpv4(targetIp)
   ]);
 
   const ipApi = ipApiRes && ipApiRes.status === 'success' ? ipApiRes : null;
   const pcEntry = pcRes && (pcRes.status === 'ok' || pcRes.status === 'warning') && pcRes[targetIp] ? pcRes[targetIp] : null;
   const ipWho = ipWhoRes && ipWhoRes.success ? ipWhoRes : null;
+  const abuseData = abuseRes && abuseRes.data ? abuseRes.data : null;
 
   const sources = [];
   if (ipApi) sources.push('ip-api.com');
   if (pcEntry) sources.push('proxycheck.io');
+  if (abuseData) sources.push('AbuseIPDB');
   if (ipWho) sources.push('ipwho.is');
+  if (dnsblResults.length) sources.push('6×DNSBL');
 
   let hostname = (pcEntry && pcEntry.hostname) || (ipApi && ipApi.reverse) || '';
   if (!hostname && isIpv4(targetIp)) {
     hostname = await queryPtrIpv4(targetIp);
-    if (hostname) sources.push('DoH PTR');
+    if (hostname) sources.push('PTR');
   }
 
   const isp = (ipApi && ipApi.isp) || (pcEntry && pcEntry.provider) || (ipWho && ipWho.connection && ipWho.connection.isp) || (cfFallback && cfFallback.asOrganization) || 'Unknown';
@@ -194,53 +257,71 @@ async function auditIpIntelligence(targetIp, resolvedFrom, cfFallback, env) {
   const lat = (ipApi && ipApi.lat) ?? (pcEntry && pcEntry.latitude) ?? (ipWho && ipWho.latitude) ?? null;
   const lon = (ipApi && ipApi.lon) ?? (pcEntry && pcEntry.longitude) ?? (ipWho && ipWho.longitude) ?? null;
 
+  const dnsblHits = dnsblResults.filter(d => d.listed);
+  const proxyDnsblHits = dnsblHits.filter(d => d.severity === 'proxy');
+  const abuseDnsblHits = dnsblHits.filter(d => d.severity === 'abuse');
+
   // Signals synthesis
   const isHosting = Boolean((ipApi && ipApi.hosting) || (pcEntry && /hosting|datacenter|cloud/i.test(String(pcEntry.type || ''))));
   const isMobile = Boolean(ipApi && ipApi.mobile);
   const pcProxyYes = Boolean(pcEntry && pcEntry.proxy === 'yes');
-  const isProxy = Boolean((ipApi && ipApi.proxy) || pcProxyYes);
-  const proxyType = (pcEntry && pcEntry.type) ? String(pcEntry.type) : (isProxy ? 'Proxy / VPN' : isHosting ? 'Datacenter' : isMobile ? 'Mobile' : 'Residential');
-  const isVpn = Boolean(/vpn|socks|tor|wireguard|openvpn|shadowsocks/i.test(proxyType) || (pcEntry && pcEntry.operator));
+  const isProxy = Boolean((ipApi && ipApi.proxy) || pcProxyYes || proxyDnsblHits.length > 0);
+  const droneHit = dnsblHits.find(d => d.id === 'dronebl');
+  const proxyType = (pcEntry && pcEntry.type)
+    ? String(pcEntry.type)
+    : droneHit
+      ? droneHit.detail
+      : (isProxy ? 'Proxy / VPN' : isHosting ? 'Datacenter' : isMobile ? 'Mobile' : 'Residential');
+  const isVpn = Boolean(/vpn|socks|tor|wireguard|openvpn|shadowsocks|代理/i.test(proxyType) || (pcEntry && pcEntry.operator));
   const operatorName = (pcEntry && pcEntry.operator && pcEntry.operator.name) ? String(pcEntry.operator.name) : '';
   const anonymity = (pcEntry && pcEntry.operator && pcEntry.operator.anonymity) ? String(pcEntry.operator.anonymity) : '';
   const subnetDevices = (pcEntry && pcEntry.devices && typeof pcEntry.devices.subnet === 'number') ? pcEntry.devices.subnet : null;
+  const abuseReports = abuseData ? Number(abuseData.totalReports || 0) : null;
 
-  // Risk & Purity calculation (0..100)
-  let riskScore = 10;
+  // Calibrated Risk & Purity Scoring (aligned with Scamalytics philosophy:
+  // distinguish clean datacenter/proxy vs genuinely blacklisted/abused IPs!)
+  let baseRisk = isMobile ? 5 : 8;
+  if (isHosting && isProxy) baseRisk = 38;
+  else if (isProxy) baseRisk = 32;
+  else if (isHosting) baseRisk = 28;
+
+  // Add DNSBL evidence weight
+  let dnsblPenalty = proxyDnsblHits.length * 6 + abuseDnsblHits.length * 18;
+  let synthRisk = Math.min(98, baseRisk + dnsblPenalty);
+
+  // Blend with deep risk scores when available (ProxyCheck / AbuseIPDB)
+  let riskScore = synthRisk;
   if (pcEntry && typeof pcEntry.risk === 'number') {
-    riskScore = pcEntry.risk;
-    if (isHosting && riskScore < 35) riskScore = Math.max(riskScore, 38);
-    if (isProxy && riskScore < 55) riskScore = Math.max(riskScore, 62);
-  } else {
-    riskScore = isMobile ? 5 : 10;
-    if (isHosting) riskScore += 38;
-    if (isProxy) riskScore += 42;
-    if (/amazon|google|microsoft|digitalocean|hetzner|ovh|linode|vultr|oracle|alibaba|tencent|datacamp|choopa|m247/i.test(isp + ' ' + org)) {
-      riskScore = Math.max(riskScore, 45);
-    }
+    riskScore = Math.round(pcEntry.risk * 0.65 + synthRisk * 0.35);
   }
+  if (abuseData && typeof abuseData.abuseConfidenceScore === 'number') {
+    riskScore = Math.max(riskScore, Math.round(abuseData.abuseConfidenceScore * 0.7 + synthRisk * 0.3));
+  }
+
   riskScore = Math.max(0, Math.min(100, Math.round(riskScore)));
   const purityScore = 100 - riskScore;
 
   let grade = '极纯净 · 原生住宅/移动';
   let level = 'clean';
-  let summary = '未检测到代理或机房特征，属于高质量原生家宽/移动网络 IP';
-  if (purityScore < 30) {
-    grade = '高风险 · 代理/VPN 节点';
+  let summary = '未命中黑名单，无代理或机房特征，属于高质量原生家宽/移动网络 IP';
+  if (riskScore >= 75) {
+    grade = '高风险 · 命中滥用/高危代理';
     level = 'danger';
-    summary = operatorName
-      ? \`检测到已知代理服务商 (\${operatorName}) 与高风险特征，易触发风控或验证码\`
-      : '检测到明显代理/VPN 或高共享滥用特征，敏感站点可能触发风控验证';
-  } else if (purityScore < 55) {
-    grade = '中等风险 · 机房/数据中心';
+    summary = abuseDnsblHits.length > 0
+      ? \`命中 \${abuseDnsblHits.length} 个反垃圾/攻击黑名单，风控风险极高，敏感站点大概率触发拦截或验证\`
+      : (operatorName
+        ? \`命中已知共享代理商 (\${operatorName}) 且风险评分偏高，敏感站点可能触发风控\`
+        : '存在显著高危代理或滥用历史特征，建议切换更干净的出口节点');
+  } else if (riskScore >= 40) {
+    grade = '中等风险 · 机房/代理节点';
     level = 'warn';
-    summary = isProxy
-      ? '识别为数据中心代理节点，适合常规访问，注册/金融类业务可能遇风控'
-      : '识别为云服务器/数据中心机房 IP（Hosting），非原生家庭宽带';
-  } else if (purityScore < 80) {
-    grade = '较纯净 · 常规商宽/低风险';
+    summary = abuseDnsblHits.length === 0
+      ? '识别为数据中心/代理出口，但未命中反垃圾与攻击黑名单，日常访问正常，注册/金融类风控中等'
+      : '检测到机房代理与部分风险特征，建议谨慎用于高敏感账号业务';
+  } else if (riskScore >= 20) {
+    grade = '较纯净 · 低风险机房/商宽';
     level = 'good';
-    summary = '整体风险较低，未命中明显高危代理特征，可放心日常使用';
+    summary = '黑名单全部干净，虽为机房或商宽属性，但无明显滥用记录，整体风险较低';
   }
 
   const networkTypeLabel = isMobile ? '移动蜂窝 (Mobile)' : isHosting ? '数据中心机房 (Hosting)' : '住宅/商业宽带 (ISP)';
@@ -254,30 +335,12 @@ async function auditIpIntelligence(targetIp, resolvedFrom, cfFallback, env) {
     level,
     summary,
     networkTypeLabel,
-    profile: {
-      country,
-      countryCode,
-      region,
-      city,
-      timezone,
-      lat,
-      lon,
-      isp,
-      org,
-      asn,
-      range,
-      hostname
-    },
+    profile: { country, countryCode, region, city, timezone, lat, lon, isp, org, asn, range, hostname },
     signals: {
-      isHosting,
-      isProxy,
-      isVpn,
-      isMobile,
-      proxyType,
-      operatorName,
-      anonymity,
-      subnetDevices
+      isHosting, isProxy, isVpn, isMobile, proxyType, operatorName, anonymity, subnetDevices,
+      abuseReports, dnsblHitCount: dnsblHits.length, dnsblTotal: dnsblResults.length
     },
+    dnsbl: dnsblResults,
     sources,
     checkedAt: new Date().toISOString()
   };
@@ -371,7 +434,7 @@ export default {
 
       // Edge cache lookup (saves upstream quota for repeated checks on same IP)
       const cache = caches.default;
-      const cacheKey = new Request(\`https://ip-cache.internal/v1/\${encodeURIComponent(targetIp)}\`);
+      const cacheKey = new Request(\`https://ip-cache.internal/v2/\${encodeURIComponent(targetIp)}\`);
       if (!bypassCache) {
         const cached = await cache.match(cacheKey);
         if (cached) {

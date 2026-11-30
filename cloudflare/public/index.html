@@ -372,6 +372,34 @@
     .profile-kv span { font-family: var(--mono); font-size: 0.68rem; color: var(--muted); }
     .profile-kv strong { font-family: var(--mono); font-size: 0.82rem; color: #fff; word-break: break-all; }
 
+    .dnsbl-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px;
+    }
+    .dnsbl-pill {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      background: rgba(4, 7, 15, 0.72); border: 1px solid rgba(16, 185, 129, 0.28);
+      border-radius: 9px; padding: 8px 10px; font-family: var(--mono); font-size: 0.72rem;
+    }
+    .dnsbl-pill.hit-proxy { border-color: rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.08); }
+    .dnsbl-pill.hit-abuse { border-color: rgba(239, 68, 68, 0.5); background: rgba(239, 68, 68, 0.1); }
+    .dnsbl-name { color: var(--text); font-weight: 700; }
+    .dnsbl-state { font-size: 0.68rem; color: #34d399; }
+    .dnsbl-pill.hit-proxy .dnsbl-state { color: #fbbf24; }
+    .dnsbl-pill.hit-abuse .dnsbl-state { color: #f87171; }
+
+    .xcheck-row {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px;
+      padding-top: 12px; border-top: 1px solid var(--border-soft);
+    }
+    .xcheck-link {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 6px 12px; border-radius: 8px; text-decoration: none;
+      font-family: var(--mono); font-size: 0.74rem; font-weight: 600;
+      background: rgba(0, 240, 255, 0.08); border: 1px solid var(--border); color: var(--cyan);
+      transition: all 0.15s ease;
+    }
+    .xcheck-link:hover { background: rgba(0, 240, 255, 0.18); transform: translateY(-1px); }
+
     /* History */
     .clear-btn { background: none; border: 1px solid var(--border-soft); color: var(--muted); padding: 4px 10px; border-radius: 6px; font-size: 0.72rem; cursor: pointer; }
     .history-table-wrap { overflow-x: auto; }
@@ -442,6 +470,7 @@
       .dns-bench-grid { grid-template-columns: 1fr; }
       .ip-hero-grid { grid-template-columns: 1fr; }
       .radar-grid { grid-template-columns: repeat(2, 1fr); }
+      .dnsbl-grid { grid-template-columns: repeat(2, 1fr); }
       .ip-profile-grid { grid-template-columns: 1fr; }
       .mob-sec-history { display: none !important; }
 
@@ -481,7 +510,7 @@
       <div class="logo">
         <img src="/icon-192.png" alt="HyperSpeed" />
         <span class="logo-text">HYPER<span>SPEED</span></span>
-        <span class="badge-ver">EDGE v4.3</span>
+        <span class="badge-ver">EDGE v4.4</span>
       </div>
 
       <!-- Desktop 3-Tab Switcher -->
@@ -750,9 +779,9 @@
             </svg>
             <div class="purity-center">
               <div class="purity-num" id="purityScoreNum">--</div>
-              <div class="purity-lbl">纯度评分</div>
+              <div class="purity-lbl">纯度分 (越高越净)</div>
             </div>
-            <div class="purity-risk-sub" id="purityRiskSub">风险值: -- / 100</div>
+            <div class="purity-risk-sub" id="purityRiskSub">欺诈风险分: -- / 100 (越低越净)</div>
           </div>
 
           <div class="ip-verdict-box">
@@ -769,10 +798,23 @@
           </div>
         </div>
 
+        <div class="panel-title" style="margin-top: 16px;" id="dnsblTitleRow">
+          <span>6 源实时黑名单检测 (PUBLIC DNSBL VIA DOH)</span>
+          <span class="status-chip" id="dnsblSummaryChip">--</span>
+        </div>
+        <div class="dnsbl-grid" id="ipDnsblGrid"></div>
+
         <div class="panel-title" style="margin-top: 16px;">
           <span>IP 网络与地理档案 (GEOLOCATION & ASN)</span>
         </div>
         <div class="ip-profile-grid" id="ipProfileGrid"></div>
+
+        <div class="xcheck-row" id="ipXcheckRow">
+          <span class="chip-label">第三方交叉核验:</span>
+          <a class="xcheck-link" id="xcheckScam" href="#" target="_blank" rel="noopener">🔍 Scamalytics</a>
+          <a class="xcheck-link" id="xcheckPing0" href="#" target="_blank" rel="noopener">🔍 Ping0.cc</a>
+          <a class="xcheck-link" id="xcheckAbuse" href="#" target="_blank" rel="noopener">🔍 AbuseIPDB</a>
+        </div>
       </div>
     </section>
 
@@ -1424,7 +1466,7 @@
         const scoreEl = document.getElementById('purityScoreNum');
         scoreEl.textContent = data.purityScore;
         scoreEl.style.color = ringColor;
-        document.getElementById('purityRiskSub').textContent = `风控风险值: ${data.riskScore} / 100`;
+        document.getElementById('purityRiskSub').textContent = `欺诈风险分: ${data.riskScore} / 100 (越低越净)`;
 
         document.getElementById('ipTargetVal').textContent = data.ip;
         document.getElementById('ipResolvedHint').textContent = data.resolvedFrom
@@ -1446,27 +1488,29 @@
           {
             label: '代理识别 (PROXY)',
             val: sig.isProxy ? '检测到代理特征' : '未见代理 (干净)',
-            cls: sig.isProxy ? 'flag-bad' : 'flag-ok'
+            cls: sig.isProxy ? 'flag-warn' : 'flag-ok'
           },
           {
             label: '协议 / VPN 类型',
             val: sig.proxyType || 'Residential',
-            cls: sig.isVpn ? 'flag-bad' : sig.isHosting ? 'flag-warn' : 'flag-ok'
+            cls: sig.isVpn ? 'flag-warn' : sig.isHosting ? 'flag-warn' : 'flag-ok'
           },
           {
-            label: '风控风险分',
+            label: '欺诈风险分 (越低越净)',
             val: `${data.riskScore} / 100`,
-            cls: data.riskScore >= 60 ? 'flag-bad' : data.riskScore >= 35 ? 'flag-warn' : 'flag-ok'
+            cls: data.riskScore >= 75 ? 'flag-bad' : data.riskScore >= 40 ? 'flag-warn' : 'flag-ok'
           },
           {
-            label: '代理商 / 匿名度',
-            val: sig.operatorName ? `${sig.operatorName}${sig.anonymity ? ' (' + sig.anonymity + ')' : ''}` : '未命中已知代理库',
-            cls: sig.operatorName ? 'flag-bad' : 'flag-ok'
+            label: '黑名单命中 (DNSBL)',
+            val: sig.dnsblTotal ? `${sig.dnsblHitCount || 0} / ${sig.dnsblTotal} 命中` : 'IPv6 跳过 RBL',
+            cls: (sig.dnsblHitCount || 0) >= 3 ? 'flag-bad' : (sig.dnsblHitCount || 0) > 0 ? 'flag-warn' : 'flag-ok'
           },
           {
-            label: '同网段共享设备',
-            val: sig.subnetDevices !== null && sig.subnetDevices !== undefined ? `${sig.subnetDevices} 台活跃设备` : '正常 / 无异常记录',
-            cls: sig.subnetDevices > 30 ? 'flag-warn' : 'flag-ok'
+            label: '代理商 / 举报记录',
+            val: sig.operatorName
+              ? `${sig.operatorName}${sig.anonymity ? ' (' + sig.anonymity + ')' : ''}`
+              : (sig.abuseReports !== null && sig.abuseReports !== undefined ? `${sig.abuseReports} 次滥用举报` : '未命中已知商业代理库'),
+            cls: sig.operatorName || (sig.abuseReports > 10) ? 'flag-bad' : 'flag-ok'
           }
         ];
 
@@ -1475,6 +1519,29 @@
             <span>${escapeHtml(it.label)}</span>
             <strong>${escapeHtml(it.val)}</strong>
           </div>`).join('');
+
+        // Render 6-source DNSBL real-time blacklist pills
+        const dnsblList = Array.isArray(data.dnsbl) ? data.dnsbl : [];
+        const dnsblGrid = document.getElementById('ipDnsblGrid');
+        const dnsblTitle = document.getElementById('dnsblTitleRow');
+        if (dnsblList.length > 0) {
+          dnsblTitle.classList.remove('hidden');
+          dnsblGrid.classList.remove('hidden');
+          const hitNum = dnsblList.filter(d => d.listed).length;
+          document.getElementById('dnsblSummaryChip').textContent = hitNum === 0 ? '全部干净 (0/6)' : `${hitNum} / ${dnsblList.length} 命中`;
+          dnsblGrid.innerHTML = dnsblList.map(d => {
+            const cls = !d.listed ? '' : d.severity === 'abuse' ? 'hit-abuse' : 'hit-proxy';
+            const stateTxt = !d.listed ? '✅ 干净' : `⚠️ ${d.detail}`;
+            return `
+              <div class="dnsbl-pill ${cls}">
+                <span class="dnsbl-name">${escapeHtml(d.name)}</span>
+                <span class="dnsbl-state">${escapeHtml(stateTxt)}</span>
+              </div>`;
+          }).join('');
+        } else {
+          dnsblTitle.classList.add('hidden');
+          dnsblGrid.classList.add('hidden');
+        }
 
         const p = data.profile || {};
         const geoStr = [p.country, p.region, p.city].filter(Boolean).join(' · ') || '--';
@@ -1493,6 +1560,12 @@
             <span>${escapeHtml(k)}</span>
             <strong>${escapeHtml(v)}</strong>
           </div>`).join('');
+
+        // Update 1-click cross-verification links
+        const encIp = encodeURIComponent(data.ip);
+        document.getElementById('xcheckScam').href = `https://scamalytics.com/ip/${encIp}`;
+        document.getElementById('xcheckPing0').href = `https://ping0.cc/ip/${encIp}`;
+        document.getElementById('xcheckAbuse').href = `https://www.abuseipdb.com/check/${encIp}`;
       } catch (err) {
         statusChip.textContent = 'ERROR';
         showToast(err.message || 'IP 体检失败');
